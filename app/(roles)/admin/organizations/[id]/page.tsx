@@ -117,7 +117,14 @@ export default function AdminOrganizationDetailPage() {
     const pushToFvBankMutation = useMutation({
         mutationFn: () => adminOrganizationsApi.pushToFvBank(id),
         onSuccess: (res) => {
-            toast.success(`Pushed to FV Bank Sandbox! App ID: ${res.fvBankApplicationId} (${res.fvBankStatus})`);
+            if (res.isSimulation) {
+                toast.warning(
+                    `⚠️ Simulated — FV Bank API unavailable (IP whitelist pending). App ID: ${res.fvBankApplicationId}. Data was NOT sent to FV Bank.`,
+                    { duration: 8000 }
+                );
+            } else {
+                toast.success(`✅ Pushed to FV Bank Sandbox! App ID: ${res.fvBankApplicationId} (${res.fvBankStatus})`);
+            }
             queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
         },
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to push to FV Bank Sandbox")

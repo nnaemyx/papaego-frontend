@@ -178,7 +178,7 @@ export const adminOrganizationsApi = {
         return res.data;
     },
 
-    pushToFvBank: async (id: string): Promise<{ message: string; fvBankApplicationId: string; fvBankStatus: string }> => {
+    pushToFvBank: async (id: string): Promise<{ message: string; fvBankApplicationId: string; fvBankStatus: string; isSimulation?: boolean }> => {
         const res = await api.post(`/admin/organizations/${id}/push-to-fvbank`);
         return res.data;
     },
