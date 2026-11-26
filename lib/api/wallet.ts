@@ -135,6 +135,10 @@ export interface MoneyPingsWallet {
     status: string;
     balanceMinor: number;
     balance: string;
+    // Every MoneyPings wallet comes with a permanent dedicated virtual account
+    accountNumber?: string;
+    accountName?: string;
+    bankName?: string;
     message: string;
 }
 
@@ -145,7 +149,8 @@ export interface MoneyPingsPayIn {
     amount: string;
     amountMinor: number;
     currency: string;
-    expiresAt: string;
+    expiresAt: string | null;    // null = permanent account (does not expire)
+    permanent?: boolean;          // true = account persists beyond this payment
     reference: string;
     walletReference: string;
     notice: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Wallet, Building, CheckCircle2, RefreshCw, Copy, Check, Clock, ShieldCheck } from "lucide-react";
+import { X, Wallet, Building, CheckCircle2, RefreshCw, Copy, Check, Infinity, ShieldCheck } from "lucide-react";
 import { customerApi } from "@/lib/api/customer";
 import { toast } from "sonner";
 
@@ -11,17 +11,18 @@ interface PapaEgoFundModalProps {
     onSuccess?: () => void;
 }
 
-const PRESET_AMOUNTS = [20000000, 50000000, 100000000, 250000000, 500000000];
+const PRESET_AMOUNTS = [5000, 10000, 50000, 100000, 500000, 1000000];
 
 export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModalProps) {
-    const [amount, setAmount] = useState<string>("20000000");
+    const [amount, setAmount] = useState<string>("5000");
     const [submitting, setSubmitting] = useState(false);
     const [moneyPingsAccount, setMoneyPingsAccount] = useState<{
         accountNumber: string;
         accountName: string;
         bankName: string;
         amount: number;
-        expiresAt: string;
+        expiresAt: string | null;
+        permanent?: boolean;
         reference: string;
     } | null>(null);
     const [copied, setCopied] = useState(false);
@@ -30,8 +31,8 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
 
     const handleMoneyPingsDeposit = async () => {
         const parsed = parseFloat(amount);
-        if (!parsed || isNaN(parsed) || parsed < 20000000) {
-            toast.error("Minimum deposit amount is ₦20,000,000.");
+        if (!parsed || isNaN(parsed) || parsed < 500) {
+            toast.error("Minimum deposit amount is ₦500.");
             return;
         }
 
@@ -89,8 +90,8 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                         <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-3">
                             <div className="flex items-center justify-between text-xs text-amber-900 font-semibold border-b pb-2 border-amber-200/60">
                                 <span className="uppercase text-[10px] tracking-wider">Dedicated Virtual Account</span>
-                                <span className="flex items-center gap-1 font-mono text-[11px]">
-                                    <Clock className="w-3.5 h-3.5" /> ~5 hrs expiry
+                                <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-700">
+                                    <Infinity className="w-3.5 h-3.5" /> Permanent
                                 </span>
                             </div>
 
@@ -101,7 +102,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                                     </span>
                                     <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
                                         <Building className="w-4 h-4 text-[#C9A227]" />
-                                        {moneyPingsAccount.bankName || "Providus Bank / Wema Bank"}
+                                        {moneyPingsAccount.bankName || "Providus Bank"}
                                     </p>
                                 </div>
 
@@ -130,7 +131,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                                             Account Name
                                         </span>
                                         <p className="text-xs font-bold text-slate-800 truncate mt-0.5">
-                                            {moneyPingsAccount.accountName || "PapaEgo / Customer"}
+                                            {moneyPingsAccount.accountName || "FA Global Collections"}
                                         </p>
                                     </div>
                                     <div>
@@ -145,10 +146,10 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                             </div>
                         </div>
 
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
+                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
                             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                             <span>
-                                Transfer exact amount from your mobile banking app. MoneyPings will verify and credit your ledger automatically.
+                                This is your <strong>permanent dedicated account number</strong>. Transfer any amount (min ₦500) at any time and your ledger will be credited automatically. You can reuse it for future deposits.
                             </span>
                         </div>
 
@@ -158,7 +159,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                                 onClick={() => setMoneyPingsAccount(null)}
                                 className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
                             >
-                                Change Amount
+                                Back
                             </button>
                             <button
                                 type="button"
@@ -188,14 +189,15 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                                 </span>
                                 <input
                                     type="number"
-                                    min="20000000"
-                                    step="1000000"
+                                    min="500"
+                                    step="500"
                                     value={amount}
                                     onChange={(e) => setAmount(e.target.value)}
                                     placeholder="0.00"
                                     className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 font-bold text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C9A227]/40 focus:border-[#C9A227]"
                                 />
                             </div>
+                            <p className="text-[11px] text-slate-400">Minimum ₦500 · Fee: ₦5 per transaction</p>
                         </div>
 
                         {/* Quick Preset Buttons */}
@@ -225,7 +227,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                         <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                             <div>
-                                <strong>MoneyPings Direct Rail:</strong> Zero card charges. We generate a dedicated virtual bank account number. When you transfer funds from your bank, your ledger credits in seconds.
+                                <strong>MoneyPings Direct Rail:</strong> Zero card charges. We generate a <strong>permanent dedicated</strong> virtual bank account. Transfer from your bank app anytime — your ledger credits in seconds.
                             </div>
                         </div>
 
@@ -240,7 +242,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                             </button>
                             <button
                                 type="button"
-                                disabled={submitting || !amount || parseFloat(amount) < 20000000}
+                                disabled={submitting || !amount || parseFloat(amount) < 500}
                                 onClick={handleMoneyPingsDeposit}
                                 className="flex-[2] py-3 rounded-xl bg-[#C9A227] hover:bg-[#b08e20] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
                             >
@@ -251,7 +253,7 @@ export function PapaEgoFundModal({ isOpen, onClose, onSuccess }: PapaEgoFundModa
                                 )}
                                 {submitting
                                     ? "Generating Dedicated Account..."
-                                    : `Generate Deposit Account (₦${amount ? Number(amount).toLocaleString() : "0"})`}
+                                    : `Get My Deposit Account`}
                             </button>
                         </div>
                     </div>
