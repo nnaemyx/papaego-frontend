@@ -419,7 +419,8 @@ export const customerApi = {
         amount: number;
         amountMinor: number;
         currency: string;
-        expiresAt: string;
+        expiresAt: string | null;
+        permanent?: boolean;
         reference: string;
     }> => {
         const response = await api.post("/customer/portal/wallet/moneypings/pay-in", { amount });

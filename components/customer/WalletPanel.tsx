@@ -23,6 +23,7 @@ import {
     Copy,
     Check,
     Building,
+    Infinity as InfinityIcon,
 } from "lucide-react";
 
 function formatMoney(amount: string | number, currency = "NGN") {
@@ -38,7 +39,7 @@ function formatDate(iso: string) {
     return new Date(iso).toLocaleString();
 }
 
-const PRESET_AMOUNTS = [20000000, 50000000, 100000000, 250000000, 500000000];
+const PRESET_AMOUNTS = [5000, 10000, 50000, 100000, 500000, 1000000];
 
 const TYPE_OPTIONS: { label: string; value: WalletTransactionType | "ALL" }[] = [
     { label: "All Types", value: "ALL" },
@@ -71,15 +72,16 @@ export function WalletPanel() {
     const [currentPage, setCurrentPage] = useState(1);
     const limit = 10;
 
-    // MoneyPings Instant Bank Rail state (Minimum ₦20,000,000)
-    const [depositAmount, setDepositAmount] = useState("20000000");
+    // MoneyPings Instant Bank Rail state (Minimum ₦500)
+    const [depositAmount, setDepositAmount] = useState("5000");
     const [submittingMoneyPings, setSubmittingMoneyPings] = useState(false);
     const [moneyPingsAccount, setMoneyPingsAccount] = useState<{
         accountNumber: string;
         accountName: string;
         bankName: string;
         amount: number;
-        expiresAt: string;
+        expiresAt: string | null;
+        permanent?: boolean;
         reference: string;
     } | null>(null);
     const [copied, setCopied] = useState(false);
@@ -133,8 +135,8 @@ export function WalletPanel() {
         }
 
         const parsed = Number(depositAmount);
-        if (!parsed || parsed < 20000000) {
-            toast.error("Minimum transaction amount is ₦20,000,000.");
+        if (!parsed || parsed < 500) {
+            toast.error("Minimum deposit amount is ₦500.");
             return;
         }
 
@@ -238,9 +240,9 @@ export function WalletPanel() {
                                     Transfer exact funds below via your mobile banking app
                                 </h4>
                             </div>
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-100/80 px-3 py-1 rounded-lg">
-                                <Clock className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Expires in ~5 hours</span>
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-100/80 px-3 py-1 rounded-lg">
+                                <InfinityIcon className="w-3.5 h-3.5 text-emerald-700" />
+                                <span>Permanent Account</span>
                             </div>
                         </div>
 
@@ -253,7 +255,7 @@ export function WalletPanel() {
                                     </span>
                                     <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
                                         <Building className="w-4 h-4 text-[#C9A227]" />
-                                        {moneyPingsAccount.bankName || "Providus Bank / Wema Bank"}
+                                        {moneyPingsAccount.bankName || "Providus Bank"}
                                     </p>
                                 </div>
 
@@ -281,7 +283,7 @@ export function WalletPanel() {
                                         Account Name
                                     </span>
                                     <p className="text-xs font-bold text-slate-800 mt-0.5">
-                                        {moneyPingsAccount.accountName || "PapaEgo / Customer Wallet"}
+                                        {moneyPingsAccount.accountName || "FA Global Collections"}
                                     </p>
                                 </div>
                             </div>
@@ -346,14 +348,15 @@ export function WalletPanel() {
                                 </span>
                                 <input
                                     type="number"
-                                    min="100"
-                                    step="100"
+                                    min="500"
+                                    step="500"
                                     value={depositAmount}
                                     onChange={(e) => setDepositAmount(e.target.value)}
                                     className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 font-bold text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C9A227]/40 focus:border-[#C9A227]"
-                                    placeholder="50,000.00"
+                                    placeholder="5,000.00"
                                 />
                             </div>
+                            <p className="text-[11px] text-slate-400">Minimum ₦500 · Fee: ₦5 per transaction</p>
 
                             {/* Quick Presets */}
                             <div className="space-y-1">
@@ -390,7 +393,7 @@ export function WalletPanel() {
 
                             <button
                                 type="button"
-                                disabled={submittingMoneyPings || !depositAmount || parseFloat(depositAmount) <= 0}
+                                disabled={submittingMoneyPings || !depositAmount || parseFloat(depositAmount) < 500}
                                 onClick={handleMoneyPingsDeposit}
                                 className="w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#b08e20] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
                             >
