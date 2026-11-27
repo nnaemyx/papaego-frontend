@@ -295,13 +295,13 @@ export function WalletPanel() {
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                             Exact Amount to Transfer
                                         </span>
-                                        <p className="text-2xl font-black text-slate-900 font-mono mt-0.5 text-emerald-600">
+                                        <p className="text-2xl font-black text-emerald-600 font-mono mt-0.5">
                                             ₦{Number(moneyPingsAccount.amount || depositAmount).toLocaleString()}
                                         </p>
                                     </div>
                                     <div className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
                                         <p className="flex items-center gap-1 text-slate-700 font-medium">
-                                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                             Automated HMAC-SHA256 Webhook Verification
                                         </p>
                                         <p>
@@ -310,11 +310,11 @@ export function WalletPanel() {
                                     </div>
                                 </div>
 
-                                <div className="flex gap-2 pt-2">
+                                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
                                     <button
                                         type="button"
                                         onClick={() => setMoneyPingsAccount(null)}
-                                        className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition-all"
+                                        className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold flex items-center justify-center whitespace-nowrap transition-all active:scale-[0.99]"
                                     >
                                         New Amount
                                     </button>
@@ -326,10 +326,10 @@ export function WalletPanel() {
                                             toast.dismiss();
                                             toast.success("Ledger refreshed!");
                                         }}
-                                        className="flex-[2] py-2.5 rounded-xl bg-[#C9A227] hover:bg-[#b08e20] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                                        className="w-full sm:flex-1 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#C9A227] hover:bg-[#b08e20] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all whitespace-nowrap active:scale-[0.99]"
                                     >
-                                        <RefreshCw className="w-3.5 h-3.5" />
-                                        I Have Transferred / Refresh
+                                        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                                        <span>I Have Transferred / Refresh</span>
                                     </button>
                                 </div>
                             </div>
