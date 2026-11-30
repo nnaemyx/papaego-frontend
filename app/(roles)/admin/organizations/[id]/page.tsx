@@ -94,7 +94,14 @@ export default function AdminOrganizationDetailPage() {
     const syncFvBankMutation = useMutation({
         mutationFn: () => adminOrganizationsApi.syncFvBankCompliance(id),
         onSuccess: (res) => {
-            toast.success(res.message || "FV Bank compliance status synced");
+            if (res.source === "simulation") {
+                toast.warning(
+                    "⚠️ FV Bank API unavailable (IP whitelist pending) — returned simulated status.",
+                    { duration: 7000 }
+                );
+            } else {
+                toast.success(res.message || "FV Bank compliance status synced");
+            }
             queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
         },
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to sync FV Bank compliance status")
@@ -398,10 +405,10 @@ export default function AdminOrganizationDetailPage() {
                                                 </Badge>
                                             ) : (
                                                 <Badge className="bg-slate-100 text-slate-600">
-                                                    {latestKyc.fvBankApplicationId ? "Pending FV Bank Verdict" : "Not Submitted to FV Bank"}
+                                                    {(latestKyc.fvBankApplicationId || kyb?.fvBankApplicationId) ? "Pending FV Bank Verdict" : "Not Submitted to FV Bank"}
                                                 </Badge>
                                             )}
-                                            {latestKyc.fvBankApplicationId && (
+                                            {(latestKyc.fvBankApplicationId || kyb?.fvBankApplicationId) && (
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
@@ -581,6 +588,19 @@ export default function AdminOrganizationDetailPage() {
                                         <p className="text-[11px] text-slate-500">
                                             Verified by FV Bank: {new Date(kyb.fvBankVerifiedAt).toLocaleString()}
                                         </p>
+                                    )}
+                                    {kyb.fvBankApplicationId && (
+                                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-purple-200/70 text-[11px] text-slate-500">
+                                            <span className="font-mono truncate">App ID: {kyb.fvBankApplicationId}</span>
+                                            <a
+                                                href="https://sandbox.gma-onboarding.fvbank.us/broker/applications"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-purple-700 hover:underline font-medium shrink-0"
+                                            >
+                                                Open FV Bank Portal ↗
+                                            </a>
+                                        </div>
                                     )}
                                 </div>
 
