@@ -68,7 +68,7 @@ export default function AdminOrganizationDetailPage() {
 
     // Approve KYC Mutation
     const updateKycMutation = useMutation({
-        mutationFn: (payload: { kycRequestId: string; status: string; reason?: string; note?: string }) =>
+        mutationFn: (payload: { kycRequestId: string; status?: string; reason?: string; note?: string; useFvBankVerdict?: boolean }) =>
             adminOrganizationsApi.updateKycStatus(id, payload),
         onSuccess: (res) => {
             toast.success(res.message);
@@ -80,7 +80,7 @@ export default function AdminOrganizationDetailPage() {
 
     // Approve KYB Mutation
     const updateKybMutation = useMutation({
-        mutationFn: (payload: { kybRequestId: string; status: string; reason?: string; note?: string }) =>
+        mutationFn: (payload: { kybRequestId: string; status?: string; reason?: string; note?: string; useFvBankVerdict?: boolean }) =>
             adminOrganizationsApi.updateKybStatus(id, payload),
         onSuccess: (res) => {
             toast.success(res.message);
@@ -88,6 +88,16 @@ export default function AdminOrganizationDetailPage() {
             queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
         },
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to update KYB status")
+    });
+
+    // Sync FV Bank Compliance Verdict Mutation
+    const syncFvBankMutation = useMutation({
+        mutationFn: () => adminOrganizationsApi.syncFvBankCompliance(id),
+        onSuccess: (res) => {
+            toast.success(res.message || "FV Bank compliance status synced");
+            queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+        },
+        onError: (err: any) => toast.error(err.response?.data?.error || "Failed to sync FV Bank compliance status")
     });
 
     // Update Org Status Mutation
@@ -370,6 +380,52 @@ export default function AdminOrganizationDetailPage() {
                                     )}
                                 </div>
 
+                                {/* FV Bank Compliance Verdict Banner */}
+                                <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                                            <Shield className="w-3.5 h-3.5 text-blue-600" />
+                                            FV Bank Compliance Verdict:
+                                        </span>
+                                        <div className="flex items-center gap-2">
+                                            {latestKyc.fvBankVerdict ? (
+                                                <Badge className={
+                                                    latestKyc.fvBankVerdict === "APPROVED" ? "bg-emerald-100 text-emerald-800" :
+                                                    latestKyc.fvBankVerdict === "REJECTED" ? "bg-red-100 text-red-800" :
+                                                    "bg-blue-100 text-blue-800"
+                                                }>
+                                                    FV Bank: {latestKyc.fvBankVerdict}
+                                                </Badge>
+                                            ) : (
+                                                <Badge className="bg-slate-100 text-slate-600">
+                                                    {latestKyc.fvBankApplicationId ? "Pending FV Bank Verdict" : "Not Submitted to FV Bank"}
+                                                </Badge>
+                                            )}
+                                            {latestKyc.fvBankApplicationId && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => syncFvBankMutation.mutate()}
+                                                    disabled={syncFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white"
+                                                >
+                                                    {syncFvBankMutation.isPending ? "Syncing..." : "Sync Verdict"}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {latestKyc.fvBankVerdictReason && (
+                                        <p className="text-slate-600">
+                                            <span className="font-semibold">FV Bank Note:</span> {latestKyc.fvBankVerdictReason}
+                                        </p>
+                                    )}
+                                    {latestKyc.fvBankVerifiedAt && (
+                                        <p className="text-[11px] text-slate-500">
+                                            Verified by FV Bank: {new Date(latestKyc.fvBankVerifiedAt).toLocaleString()}
+                                        </p>
+                                    )}
+                                </div>
+
                                 {/* Admin Action Controls for KYC */}
                                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                     <h4 className="font-bold text-slate-800">Admin KYC Review Actions:</h4>
@@ -379,7 +435,7 @@ export default function AdminOrganizationDetailPage() {
                                         onChange={(e) => setKycReason(e.target.value)}
                                         className="text-xs bg-white"
                                     />
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <Button
                                             size="sm"
                                             onClick={() => updateKycMutation.mutate({ kycRequestId: latestKyc.id, status: "APPROVED", note: kycReason })}
@@ -399,6 +455,18 @@ export default function AdminOrganizationDetailPage() {
                                             <X className="w-3.5 h-3.5" />
                                             Reject KYC
                                         </Button>
+                                        {latestKyc.fvBankVerdict && ["APPROVED", "REJECTED"].includes(latestKyc.fvBankVerdict) && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => updateKycMutation.mutate({ kycRequestId: latestKyc.id, useFvBankVerdict: true, note: kycReason || undefined })}
+                                                disabled={updateKycMutation.isPending}
+                                                className="text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold gap-1"
+                                            >
+                                                <Shield className="w-3.5 h-3.5" />
+                                                Continue with FV Bank Verdict ({latestKyc.fvBankVerdict})
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -470,6 +538,52 @@ export default function AdminOrganizationDetailPage() {
                                     )}
                                 </div>
 
+                                {/* FV Bank Compliance Verdict Banner (KYB) */}
+                                <div className="bg-purple-50/60 p-4 rounded-xl border border-purple-200 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                                            <Shield className="w-3.5 h-3.5 text-purple-600" />
+                                            FV Bank KYB Verdict:
+                                        </span>
+                                        <div className="flex items-center gap-2">
+                                            {kyb.fvBankVerdict ? (
+                                                <Badge className={
+                                                    kyb.fvBankVerdict === "APPROVED" ? "bg-emerald-100 text-emerald-800" :
+                                                    kyb.fvBankVerdict === "REJECTED" ? "bg-red-100 text-red-800" :
+                                                    "bg-purple-100 text-purple-800"
+                                                }>
+                                                    FV Bank: {kyb.fvBankVerdict}
+                                                </Badge>
+                                            ) : (
+                                                <Badge className="bg-slate-100 text-slate-600">
+                                                    {kyb.fvBankApplicationId ? "Pending FV Bank Verdict" : "Not Submitted to FV Bank"}
+                                                </Badge>
+                                            )}
+                                            {kyb.fvBankApplicationId && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => syncFvBankMutation.mutate()}
+                                                    disabled={syncFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white"
+                                                >
+                                                    {syncFvBankMutation.isPending ? "Syncing..." : "Sync Verdict"}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {kyb.fvBankVerdictReason && (
+                                        <p className="text-slate-600">
+                                            <span className="font-semibold">FV Bank Note:</span> {kyb.fvBankVerdictReason}
+                                        </p>
+                                    )}
+                                    {kyb.fvBankVerifiedAt && (
+                                        <p className="text-[11px] text-slate-500">
+                                            Verified by FV Bank: {new Date(kyb.fvBankVerifiedAt).toLocaleString()}
+                                        </p>
+                                    )}
+                                </div>
+
                                 {/* Admin Action Controls for KYB */}
                                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                                     <h4 className="font-bold text-slate-800">Admin KYB Review Actions:</h4>
@@ -479,7 +593,7 @@ export default function AdminOrganizationDetailPage() {
                                         onChange={(e) => setKybReason(e.target.value)}
                                         className="text-xs bg-white"
                                     />
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <Button
                                             size="sm"
                                             onClick={() => updateKybMutation.mutate({ kybRequestId: kyb.id, status: "APPROVED", note: kybReason })}
@@ -499,6 +613,18 @@ export default function AdminOrganizationDetailPage() {
                                             <X className="w-3.5 h-3.5" />
                                             Reject KYB
                                         </Button>
+                                        {kyb.fvBankVerdict && ["APPROVED", "REJECTED"].includes(kyb.fvBankVerdict) && (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => updateKybMutation.mutate({ kybRequestId: kyb.id, useFvBankVerdict: true, note: kybReason || undefined })}
+                                                disabled={updateKybMutation.isPending}
+                                                className="text-purple-700 border-purple-200 bg-purple-50 hover:bg-purple-100 text-xs font-semibold gap-1"
+                                            >
+                                                <Shield className="w-3.5 h-3.5" />
+                                                Continue with FV Bank Verdict ({kyb.fvBankVerdict})
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             </div>

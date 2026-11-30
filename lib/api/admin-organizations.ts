@@ -64,7 +64,11 @@ export interface OrganizationFullDetail {
     } | null;
     kycRequests: Array<{
         id: string;
+        fvBankApplicationId?: string | null;
         status: string;
+        fvBankVerdict?: string | null;
+        fvBankVerdictReason?: string | null;
+        fvBankVerifiedAt?: string | null;
         rejectionReason?: string;
         additionalInfoNote?: string;
         createdAt: string;
@@ -80,7 +84,11 @@ export interface OrganizationFullDetail {
     }>;
     kybRequest?: {
         id: string;
+        fvBankApplicationId?: string | null;
         status: string;
+        fvBankVerdict?: string | null;
+        fvBankVerdictReason?: string | null;
+        fvBankVerifiedAt?: string | null;
         rejectionReason?: string;
         additionalInfoNote?: string;
         directors: Array<{
@@ -158,13 +166,18 @@ export const adminOrganizationsApi = {
         return res.data;
     },
 
-    updateKycStatus: async (id: string, payload: { kycRequestId: string; status: string; reason?: string; note?: string }) => {
+    updateKycStatus: async (id: string, payload: { kycRequestId: string; status?: string; reason?: string; note?: string; useFvBankVerdict?: boolean }) => {
         const res = await api.post(`/admin/organizations/${id}/kyc/status`, payload);
         return res.data;
     },
 
-    updateKybStatus: async (id: string, payload: { kybRequestId: string; status: string; reason?: string; note?: string }) => {
+    updateKybStatus: async (id: string, payload: { kybRequestId: string; status?: string; reason?: string; note?: string; useFvBankVerdict?: boolean }) => {
         const res = await api.post(`/admin/organizations/${id}/kyb/status`, payload);
+        return res.data;
+    },
+
+    syncFvBankCompliance: async (id: string) => {
+        const res = await api.post(`/admin/organizations/${id}/compliance/sync-fvbank`);
         return res.data;
     },
 
