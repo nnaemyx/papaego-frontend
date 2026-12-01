@@ -107,6 +107,17 @@ export default function AdminOrganizationDetailPage() {
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to sync FV Bank compliance status")
     });
 
+    // Simulate FV Bank Sandbox Mutation
+    const simulateFvBankMutation = useMutation({
+        mutationFn: (payload: { action: "KYC" | "FORM" | "CREATE_ACCOUNT"; status?: "APPROVED" | "REJECTED" | "MISSING"; remark?: string }) =>
+            adminOrganizationsApi.simulateFvBankCompliance(id, payload),
+        onSuccess: (res) => {
+            toast.success(res.message || "FV Bank Sandbox simulation triggered");
+            queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+        },
+        onError: (err: any) => toast.error(err.response?.data?.error || "FV Bank Sandbox simulation failed")
+    });
+
     // Update Org Status Mutation
     const updateOrgStatusMutation = useMutation({
         mutationFn: (payload: { status: string; reason?: string }) =>
@@ -431,6 +442,29 @@ export default function AdminOrganizationDetailPage() {
                                             Verified by FV Bank: {new Date(latestKyc.fvBankVerifiedAt).toLocaleString()}
                                         </p>
                                     )}
+                                    {kyb?.fvBankApplicationId && (
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-blue-200/70">
+                                            <span className="text-[11px] font-medium text-slate-500 mr-1">Sandbox Sim:</span>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => simulateFvBankMutation.mutate({ action: "KYC", status: "APPROVED", remark: kycReason || "Simulated KYC approval" })}
+                                                disabled={simulateFvBankMutation.isPending}
+                                                className="h-6 px-2 text-[11px] bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                            >
+                                                Simulate KYC Approved
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => simulateFvBankMutation.mutate({ action: "KYC", status: "REJECTED", remark: kycReason || "Simulated KYC rejection" })}
+                                                disabled={simulateFvBankMutation.isPending}
+                                                className="h-6 px-2 text-[11px] bg-white text-red-700 border-red-200 hover:bg-red-50"
+                                            >
+                                                Simulate KYC Rejected
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Admin Action Controls for KYC */}
@@ -599,16 +633,48 @@ export default function AdminOrganizationDetailPage() {
                                         </p>
                                     )}
                                     {kyb.fvBankApplicationId && (
-                                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-purple-200/70 text-[11px] text-slate-500">
-                                            <span className="font-mono truncate">App ID: {kyb.fvBankApplicationId}</span>
-                                            <a
-                                                href="https://sandbox.gma-onboarding.fvbank.us/broker/applications"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="text-purple-700 hover:underline font-medium shrink-0"
-                                            >
-                                                Open FV Bank Portal ↗
-                                            </a>
+                                        <div className="space-y-2 pt-1 border-t border-purple-200/70">
+                                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                                                <span className="font-mono truncate">App ID: {kyb.fvBankApplicationId}</span>
+                                                <a
+                                                    href="https://sandbox.gma-onboarding.fvbank.us/broker/applications"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-purple-700 hover:underline font-medium shrink-0"
+                                                >
+                                                    Open FV Bank Portal ↗
+                                                </a>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-[11px] font-medium text-slate-500 mr-1">Sandbox Sim:</span>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "FORM", status: "APPROVED", remark: kybReason || "Simulated Form approval" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                >
+                                                    Simulate Form Approved
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "FORM", status: "REJECTED", remark: kybReason || "Simulated Form rejection" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-red-700 border-red-200 hover:bg-red-50"
+                                                >
+                                                    Simulate Form Rejected
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "CREATE_ACCOUNT" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-purple-700 border-purple-200 hover:bg-purple-50"
+                                                >
+                                                    Simulate Create Account
+                                                </Button>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
