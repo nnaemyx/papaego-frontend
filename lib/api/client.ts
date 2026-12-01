@@ -12,7 +12,17 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-    const token = useAuthStore.getState().token;
+    let token = useAuthStore.getState().token;
+    if (!token && typeof window !== "undefined") {
+        try {
+            const raw = localStorage.getItem("auth-storage");
+            if (raw) {
+                token = JSON.parse(raw)?.state?.token ?? null;
+            }
+        } catch {
+            // ignore storage parse errors
+        }
+    }
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
