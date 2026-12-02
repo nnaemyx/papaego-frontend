@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
@@ -8,16 +8,22 @@ import { useOnboardingStore, type OnboardingStep } from "@/store/onboarding-stor
 import OnboardingWizard from "@/components/business/OnboardingWizard";
 import OrgDetailsForm from "@/components/business/OrgDetailsForm";
 import QualificationForm from "@/components/business/QualificationForm";
-import KycForm from "@/components/business/KycForm";
-import KybForm from "@/components/business/KybForm";
 import VerificationReview from "@/components/business/VerificationReview";
 
-const STEP_ORDER: OnboardingStep[] = ["org-details", "qualification", "kyc", "kyb", "review"];
+const STEP_ORDER: OnboardingStep[] = ["org-details", "qualification", "review"];
 
 export default function OnboardingPage() {
     const router = useRouter();
     const { isAuthenticated } = useAuthStore();
-    const { currentStep, completedSteps, setStep, markStepComplete, savedOrgId, setSavedOrg, reset } = useOnboardingStore();
+    const { currentStep, completedSteps, setStep, markStepComplete, savedOrgId, setSavedOrg } = useOnboardingStore();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // If a persisted session was on legacy internal KYC/KYB steps, advance directly to review
+    useEffect(() => {
+        if (currentStep === "kyc" || currentStep === "kyb") {
+            setStep("review");
+        }
+    }, [currentStep, setStep]);
 
     // Auth guard & User Org Sync
     useEffect(() => {
@@ -34,8 +40,6 @@ export default function OnboardingPage() {
                         setSavedOrg(res.organization);
                         if (res.organization.id) markStepComplete("org-details");
                         if (res.organization.qualification) markStepComplete("qualification");
-                        if (res.organization.kycRequests && res.organization.kycRequests.length > 0) markStepComplete("kyc");
-                        if (res.organization.kybRequest) markStepComplete("kyb");
                     }
                 })
                 .catch(() => {
@@ -58,13 +62,31 @@ export default function OnboardingPage() {
         }
     };
 
-    const handleFinalSubmit = () => {
-        markStepComplete("review");
-        toast.success("Onboarding complete!", {
-            description: "Your KYC and KYB applications have been submitted for verification. We'll notify you as verification progresses.",
-            duration: 6000
-        });
-        router.push("/customer/dashboard");
+    const handleFinalSubmit = async () => {
+        if (!savedOrgId) {
+            toast.error("Organization ID missing. Please complete Organization Details first.");
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            const { organizationsApi } = await import("@/lib/api/organizations");
+            const res = await organizationsApi.submitToFvBank(savedOrgId);
+            markStepComplete("review");
+            toast.success("Submitted to FV Bank onboarding!", {
+                description: res.kycLink
+                    ? "Your application is created with FV Bank. Complete your FV Bank verification from your dashboard."
+                    : "Your application has been sent directly to FV Bank for verification.",
+                duration: 6000
+            });
+            if (res.kycLink) {
+                window.open(res.kycLink, "_blank", "noopener,noreferrer");
+            }
+            router.push("/customer/dashboard");
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || err?.message || "Failed to submit to FV Bank");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     if (!isAuthenticated) return null;
@@ -77,16 +99,11 @@ export default function OnboardingPage() {
             {currentStep === "qualification" && (
                 <QualificationForm onNext={goToNext} onBack={goToPrev} />
             )}
-            {currentStep === "kyc" && (
-                <KycForm onNext={goToNext} onBack={goToPrev} />
-            )}
-            {currentStep === "kyb" && (
-                <KybForm onNext={goToNext} onBack={goToPrev} />
-            )}
             {currentStep === "review" && (
                 <VerificationReview
                     onSubmit={handleFinalSubmit}
                     onBack={goToPrev}
+                    isLoading={isSubmitting}
                 />
             )}
         </OnboardingWizard>

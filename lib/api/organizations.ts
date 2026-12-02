@@ -77,5 +77,14 @@ export const organizationsApi = {
         apiClient.get<{ members: OrganizationMember[] }>(`/organizations/${id}/members`),
 
     inviteMember: (id: string, email: string, role: string = "MEMBER") =>
-        apiClient.post<{ member: OrganizationMember }>(`/organizations/${id}/members`, { email, role })
+        apiClient.post<{ member: OrganizationMember }>(`/organizations/${id}/members`, { email, role }),
+
+    submitToFvBank: (id: string) =>
+        apiClient.post<{
+            message: string;
+            fvBankApplicationId: string;
+            fvBankStatus: string;
+            kycLink?: string;
+            isSimulation?: boolean;
+        }>(`/organizations/${id}/submit-fvbank`, {})
 };

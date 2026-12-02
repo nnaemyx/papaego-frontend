@@ -183,7 +183,11 @@ export const adminOrganizationsApi = {
 
     simulateFvBankCompliance: async (
         id: string,
-        payload: { action: "KYC" | "FORM" | "CREATE_ACCOUNT"; status?: "APPROVED" | "REJECTED" | "MISSING"; remark?: string }
+        payload: {
+            action: "KYC" | "FORM" | "DOCUMENT" | "SANCTION" | "RISK" | "CREATE_ACCOUNT" | "FULL_SEQUENCE";
+            status?: "APPROVED" | "REJECTED" | "MISSING";
+            remark?: string;
+        }
     ) => {
         const res = await api.post(`/admin/organizations/${id}/compliance/simulate-fvbank`, payload);
         return res.data;

@@ -109,7 +109,11 @@ export default function AdminOrganizationDetailPage() {
 
     // Simulate FV Bank Sandbox Mutation
     const simulateFvBankMutation = useMutation({
-        mutationFn: (payload: { action: "KYC" | "FORM" | "CREATE_ACCOUNT"; status?: "APPROVED" | "REJECTED" | "MISSING"; remark?: string }) =>
+        mutationFn: (payload: {
+            action: "KYC" | "FORM" | "DOCUMENT" | "SANCTION" | "RISK" | "CREATE_ACCOUNT" | "FULL_SEQUENCE";
+            status?: "APPROVED" | "REJECTED" | "MISSING";
+            remark?: string;
+        }) =>
             adminOrganizationsApi.simulateFvBankCompliance(id, payload),
         onSuccess: (res) => {
             toast.success(res.message || "FV Bank Sandbox simulation triggered");
@@ -668,11 +672,47 @@ export default function AdminOrganizationDetailPage() {
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "DOCUMENT", status: "APPROVED", remark: kybReason || "Simulated Document approval" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                >
+                                                    Sim Docs Approved
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "SANCTION", status: "APPROVED", remark: kybReason || "Simulated Sanction approval" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                >
+                                                    Sim Sanction Approved
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "RISK", status: "APPROVED", remark: kybReason || "Simulated Risk approval" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                >
+                                                    Sim Risk Approved
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
                                                     onClick={() => simulateFvBankMutation.mutate({ action: "CREATE_ACCOUNT" })}
                                                     disabled={simulateFvBankMutation.isPending}
                                                     className="h-6 px-2 text-[11px] bg-white text-purple-700 border-purple-200 hover:bg-purple-50"
                                                 >
                                                     Simulate Create Account
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => simulateFvBankMutation.mutate({ action: "FULL_SEQUENCE", remark: kybReason || "Approved via PapaEgo Admin" })}
+                                                    disabled={simulateFvBankMutation.isPending}
+                                                    className="h-6 px-2 text-[11px] bg-purple-600 text-white border-purple-600 hover:bg-purple-700"
+                                                >
+                                                    Run Full 6-Step Approval
                                                 </Button>
                                             </div>
                                         </div>

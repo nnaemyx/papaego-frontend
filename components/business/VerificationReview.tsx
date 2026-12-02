@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Building2, BarChart3, User, Building, ChevronRight, Loader2, Shield } from "lucide-react";
+import { CheckCircle2, Building2, BarChart3, ChevronRight, Loader2, Shield } from "lucide-react";
 import { useOnboardingStore } from "@/store/onboarding-store";
 import ComplianceStatusBadge from "./ComplianceStatusBadge";
 
@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function VerificationReview({ onSubmit, onBack, isLoading }: Props) {
-    const { orgDraft, qualificationDraft, kycDraft, kybDraft, completedSteps } = useOnboardingStore();
+    const { orgDraft, qualificationDraft, completedSteps } = useOnboardingStore();
 
     const steps = [
         {
@@ -29,26 +29,10 @@ export default function VerificationReview({ onSubmit, onBack, isLoading }: Prop
             summary: qualificationDraft.hasInternationalPayments !== undefined
                 ? `International payments: ${qualificationDraft.hasInternationalPayments ? "Yes" : "No"} · Countries: ${(qualificationDraft.countriesOfOperation || []).slice(0, 3).join(", ")}${(qualificationDraft.countriesOfOperation || []).length > 3 ? "..." : ""}`
                 : "Not completed"
-        },
-        {
-            id: "kyc",
-            icon: <User className="w-4 h-4" />,
-            label: "Identity Verification (KYC)",
-            summary: kycDraft.fullName
-                ? `${kycDraft.fullName} · ${kycDraft.nationality} · ${kycDraft.idType?.replace(/_/g, " ")}`
-                : "Not completed"
-        },
-        {
-            id: "kyb",
-            icon: <Building className="w-4 h-4" />,
-            label: "Company Verification (KYB)",
-            summary: kybDraft.companyName
-                ? `${kybDraft.companyName} · ${kybDraft.registrationNumber} · ${kybDraft.countryOfIncorporation}`
-                : "Not completed"
         }
     ] as const;
 
-    const allComplete = ["org-details", "qualification", "kyc", "kyb"].every(
+    const allComplete = ["org-details", "qualification"].every(
         step => completedSteps.includes(step as any)
     );
 
@@ -106,7 +90,7 @@ export default function VerificationReview({ onSubmit, onBack, isLoading }: Prop
             {/* Legal disclaimer */}
             <div className="p-3.5 sm:p-4 rounded-xl text-xs leading-relaxed"
                 style={{ backgroundColor: "#FFF7E6", border: "1px solid #F0CD00", color: "#856404" }}>
-                By submitting, you confirm that all information provided is accurate and complete. PapaEgo will transmit your KYC and KYB data to our regulatory compliance partners for identity and corporate verification.
+                By submitting, you confirm that all information provided is accurate and complete. PapaEgo will submit your application directly to FV Bank for identity, corporate compliance, and account onboarding.
             </div>
 
             {!allComplete && (
