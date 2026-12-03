@@ -14,6 +14,7 @@ const schema = z.object({
     businessType: z.enum(["LLC", "CORPORATION", "SOLE_PROPRIETOR", "PARTNERSHIP", "NGO", "OTHER"]),
     countryOfRegistration: z.string().min(2, "Required"),
     registrationNumber: z.string().optional(),
+    taxIdentification: z.string().min(2, "Tax Identification Number (TIN) is required"),
     industry: z.string().min(2, "Industry required"),
     businessAddress: z.string().min(5, "Address required"),
     city: z.string().min(2, "City required"),
@@ -130,6 +131,12 @@ export default function OrgDetailsForm({ onNext }: Props) {
                     <div>
                         <label className="form-label">Registration Number</label>
                         <input {...register("registrationNumber")} className="form-input" placeholder="RC-1234567" />
+                    </div>
+
+                    <div>
+                        <label className="form-label">Tax Identification Number (TIN) *</label>
+                        <input {...register("taxIdentification")} className="form-input" placeholder="TIN / EIN (e.g. 12-3456789)" />
+                        {errors.taxIdentification && <FieldError msg={errors.taxIdentification.message!} />}
                     </div>
                 </div>
             </section>

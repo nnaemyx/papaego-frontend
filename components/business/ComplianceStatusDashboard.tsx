@@ -69,8 +69,8 @@ export default function ComplianceStatusDashboard({ organizationId }: Props) {
                     </h2>
                     <p className="text-sm mt-1" style={{ color: data.isFullyApproved ? "#047857" : "#856404" }}>
                         {data.isFullyApproved
-                            ? "Both KYC and KYB have been approved by FV Bank. Your organization is activated."
-                            : "Your compliance verification is being processed by FV Bank. This typically takes 1-3 business days."
+                            ? "Your KYC/KYB compliance registration is approved. Your organization is activated."
+                            : "Your KYC/KYB compliance registration is being processed. This typically takes 1-3 business days."
                         }
                     </p>
                     {data.canProceedToManagedAccount && (
@@ -94,7 +94,7 @@ export default function ComplianceStatusDashboard({ organizationId }: Props) {
             <VerificationCard
                 icon={<User className="w-5 h-5" />}
                 title="Identity Verification (KYC)"
-                subtitle="Personal identity check by FV Bank"
+                subtitle="Personal identity compliance check"
                 status={data.kyc?.status as VerificationStatus || null}
                 submittedAt={data.kyc?.submittedAt}
                 rejectionReason={data.kyc?.rejectionReason}
@@ -106,7 +106,7 @@ export default function ComplianceStatusDashboard({ organizationId }: Props) {
             <VerificationCard
                 icon={<Building className="w-5 h-5" />}
                 title="Business Verification (KYB)"
-                subtitle="Corporate entity check by FV Bank"
+                subtitle="Corporate entity compliance check"
                 status={data.kyb?.status as VerificationStatus || null}
                 submittedAt={data.kyb?.submittedAt}
                 rejectionReason={data.kyb?.rejectionReason}
@@ -206,7 +206,7 @@ function VerificationCard({ icon, title, subtitle, status, submittedAt, rejectio
             {status === "MANUAL_REVIEW" && (
                 <div className="mt-4 flex gap-2.5 bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-indigo-800 text-xs">
                     <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <p>FV Bank is conducting a manual review. This typically takes 1-3 business days.</p>
+                    <p>Our compliance team is conducting a manual review. This typically takes 1-3 business days.</p>
                 </div>
             )}
         </div>

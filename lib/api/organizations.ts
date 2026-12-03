@@ -7,6 +7,7 @@ export interface Organization {
     businessType: string;
     countryOfRegistration: string;
     registrationNumber?: string;
+    taxIdentification?: string;
     industry: string;
     businessAddress: string;
     city: string;
@@ -31,6 +32,7 @@ export interface CreateOrganizationPayload {
     businessType: string;
     countryOfRegistration: string;
     registrationNumber?: string;
+    taxIdentification?: string;
     industry: string;
     businessAddress: string;
     city: string;
@@ -85,6 +87,7 @@ export const organizationsApi = {
             fvBankApplicationId: string;
             fvBankStatus: string;
             kycLink?: string;
+            onboardingUrl?: string;
             isSimulation?: boolean;
         }>(`/organizations/${id}/submit-fvbank`, {})
 };

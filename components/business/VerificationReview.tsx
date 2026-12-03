@@ -90,7 +90,7 @@ export default function VerificationReview({ onSubmit, onBack, isLoading }: Prop
             {/* Legal disclaimer */}
             <div className="p-3.5 sm:p-4 rounded-xl text-xs leading-relaxed"
                 style={{ backgroundColor: "#FFF7E6", border: "1px solid #F0CD00", color: "#856404" }}>
-                By submitting, you confirm that all information provided is accurate and complete. PapaEgo will submit your application directly to FV Bank for identity, corporate compliance, and account onboarding.
+                By submitting, you confirm that all information provided is accurate and complete. Once submitted, you will access your PapaEgo dashboard where you can complete your KYC/KYB compliance registration to activate your account.
             </div>
 
             {!allComplete && (

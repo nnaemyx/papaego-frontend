@@ -9,7 +9,7 @@ import type { OnboardingStep } from "@/store/onboarding-store";
 const STEPS: { id: OnboardingStep; label: string; description: string }[] = [
     { id: "org-details", label: "Organization", description: "Business details" },
     { id: "qualification", label: "Qualification", description: "Business assessment" },
-    { id: "review", label: "FV Bank Onboarding", description: "Submit & verify" }
+    { id: "review", label: "Complete Registration", description: "Review & access dashboard" }
 ];
 
 interface Props {

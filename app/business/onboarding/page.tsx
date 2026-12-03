@@ -69,21 +69,12 @@ export default function OnboardingPage() {
         }
         setIsSubmitting(true);
         try {
-            const { organizationsApi } = await import("@/lib/api/organizations");
-            const res = await organizationsApi.submitToFvBank(savedOrgId);
             markStepComplete("review");
-            toast.success("Submitted to FV Bank onboarding!", {
-                description: res.kycLink
-                    ? "Your application is created with FV Bank. Complete your FV Bank verification from your dashboard."
-                    : "Your application has been sent directly to FV Bank for verification.",
+            toast.success("PapaEgo registration complete!", {
+                description: "Your organization and qualification details are saved. Complete your KYC/KYB registration from your dashboard to activate your account.",
                 duration: 6000
             });
-            if (res.kycLink) {
-                window.open(res.kycLink, "_blank", "noopener,noreferrer");
-            }
             router.push("/customer/dashboard");
-        } catch (err: any) {
-            toast.error(err?.response?.data?.error || err?.message || "Failed to submit to FV Bank");
         } finally {
             setIsSubmitting(false);
         }

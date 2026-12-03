@@ -36,6 +36,7 @@ export default function MergedBusinessCustomerDashboard() {
 
     const [showNewTradeModal, setShowNewTradeModal] = useState(false);
     const [showFundModal, setShowFundModal] = useState(false);
+    const [isStartingCompliance, setIsStartingCompliance] = useState(false);
 
     const fetchDashboardData = useCallback(async () => {
         setIsLoading(true);
@@ -99,20 +100,163 @@ export default function MergedBusinessCustomerDashboard() {
 
     if (!isAuthenticated) return null;
 
-    // Verification status calculations
+    // Verification & Compliance status calculations
     const isOrgActive = org?.status === "ACTIVE";
     const latestKyc = org?.kycRequests?.[0] || null;
     const kycStatus = latestKyc?.status || "NOT_SUBMITTED";
     const kybStatus = org?.kybRequest?.status || "NOT_SUBMITTED";
+    const fvBankAppId = org?.kybRequest?.fvBankApplicationId || null;
+    const fvBankVerdict = org?.kybRequest?.fvBankVerdict || latestKyc?.fvBankVerdict || null;
+    const bankAccountStatus = (org as any)?.bankAccount?.status || null;
     const qualificationOutcome = org?.qualification?.outcome || (org?.qualification ? "QUALIFIED" : "NOT_SUBMITTED");
-
-    const isFullyVerified = isOrgActive || (kycStatus === "APPROVED" && kybStatus === "APPROVED" && (qualificationOutcome === "QUALIFIED" || qualificationOutcome === "APPROVED"));
 
     const step1Done = !!org?.id;
     const step2Done = qualificationOutcome === "QUALIFIED" || !!org?.qualification;
-    const step3Done = kycStatus === "APPROVED" || kycStatus === "SUBMITTED" || kycStatus === "PROCESSING";
-    const step4Done = kybStatus === "APPROVED" || kybStatus === "SUBMITTED" || kybStatus === "PROCESSING";
-    const completedStepsCount = [step1Done, step2Done, step3Done, step4Done].filter(Boolean).length;
+
+    type ComplianceStage =
+        | "REGISTRATION_INCOMPLETE"
+        | "KYC_KYB_REQUIRED"
+        | "COMPLIANCE_SUBMITTED"
+        | "UNDER_REVIEW"
+        | "ADDITIONAL_INFO_REQUIRED"
+        | "APPROVED"
+        | "REJECTED"
+        | "ACCOUNT_ACTIVATION_PENDING"
+        | "ACTIVE";
+
+    const getComplianceStage = (): ComplianceStage => {
+        if (!step1Done || !step2Done) return "REGISTRATION_INCOMPLETE";
+        if (org?.status === "REJECTED" || kybStatus === "REJECTED" || kycStatus === "REJECTED" || fvBankVerdict === "REJECTED") {
+            return "REJECTED";
+        }
+        if (isOrgActive && (!bankAccountStatus || bankAccountStatus === "ACTIVE")) {
+            return "ACTIVE";
+        }
+        if (isOrgActive && bankAccountStatus && bankAccountStatus !== "ACTIVE") {
+            return "ACCOUNT_ACTIVATION_PENDING";
+        }
+        if (kybStatus === "APPROVED" && (kycStatus === "APPROVED" || !latestKyc)) {
+            return "APPROVED";
+        }
+        if (kybStatus === "ADDITIONAL_INFO_REQUIRED" || kycStatus === "ADDITIONAL_INFO_REQUIRED" || fvBankVerdict === "ADDITIONAL_INFO_REQUIRED") {
+            return "ADDITIONAL_INFO_REQUIRED";
+        }
+        if (kybStatus === "PROCESSING" || kybStatus === "MANUAL_REVIEW" || kycStatus === "PROCESSING" || kycStatus === "MANUAL_REVIEW") {
+            return "UNDER_REVIEW";
+        }
+        if (kybStatus === "SUBMITTED" || kycStatus === "SUBMITTED") {
+            return "COMPLIANCE_SUBMITTED";
+        }
+        if (fvBankAppId) {
+            return "UNDER_REVIEW";
+        }
+        return "KYC_KYB_REQUIRED";
+    };
+
+    const complianceStage = getComplianceStage();
+    const isFullyVerified = complianceStage === "ACTIVE";
+
+    const complianceStageMeta: Record<ComplianceStage, { label: string; description: string; badgeClass: string; showCta: boolean; ctaLabel: string }> = {
+        REGISTRATION_INCOMPLETE: {
+            label: "Registration incomplete",
+            description: "Finish your PapaEgo organization and business qualification details to unlock compliance registration.",
+            badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+            showCta: false,
+            ctaLabel: "Complete Registration",
+        },
+        KYC_KYB_REQUIRED: {
+            label: "KYC/KYB registration required",
+            description: "Welcome to PapaEgo! Your registration is almost complete. To activate your account and access PapaEgo's financial services, you need to complete your compliance registration.",
+            badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+            showCta: true,
+            ctaLabel: "Complete KYC/KYB Registration",
+        },
+        COMPLIANCE_SUBMITTED: {
+            label: "Compliance submitted",
+            description: "Your compliance registration has been initiated. If you haven't finished all forms and document uploads, you can resume below.",
+            badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+            showCta: true,
+            ctaLabel: "Resume KYC/KYB Registration",
+        },
+        UNDER_REVIEW: {
+            label: "Under review",
+            description: "Your KYC/KYB compliance registration is currently under review. If you still need to upload documents or finish verification, you can resume below.",
+            badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+            showCta: true,
+            ctaLabel: "Continue KYC/KYB Registration",
+        },
+        ADDITIONAL_INFO_REQUIRED: {
+            label: "Additional information required",
+            description: "Further information or updated documents are required to complete your compliance verification.",
+            badgeClass: "bg-amber-50 text-amber-900 border-amber-300",
+            showCta: true,
+            ctaLabel: "Update KYC/KYB Information",
+        },
+        APPROVED: {
+            label: "Approved",
+            description: "Your KYC/KYB compliance has been approved. Your account is being finalized for activation.",
+            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+            showCta: false,
+            ctaLabel: "",
+        },
+        REJECTED: {
+            label: "Rejected",
+            description: "Your compliance application was not approved. Please review your details or contact PapaEgo support. Financial transactions remain restricted.",
+            badgeClass: "bg-red-50 text-red-700 border-red-200",
+            showCta: false,
+            ctaLabel: "",
+        },
+        ACCOUNT_ACTIVATION_PENDING: {
+            label: "Account activation pending",
+            description: "Your compliance is approved and your dedicated account activation is in progress. Financial services will unlock once activation completes.",
+            badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
+            showCta: false,
+            ctaLabel: "",
+        },
+        ACTIVE: {
+            label: "Active",
+            description: "Your account is verified and active.",
+            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+            showCta: false,
+            ctaLabel: "",
+        },
+    };
+
+    const stageMeta = complianceStageMeta[complianceStage];
+
+    const handleStartCompliance = async () => {
+        if (!org?.id) {
+            router.push("/business/onboarding");
+            return;
+        }
+        setIsStartingCompliance(true);
+        try {
+            const res = await organizationsApi.submitToFvBank(org.id);
+            const targetUrl = res.onboardingUrl || res.kycLink;
+            if (targetUrl) {
+                window.open(targetUrl, "_blank", "noopener,noreferrer");
+                toast.success("KYC/KYB registration opened", {
+                    description: "Complete all required KYC/KYB forms and document uploads, then return to PapaEgo.",
+                    duration: 6000,
+                });
+            } else {
+                toast.info("Compliance registration prepared. Please check your email or refresh status shortly.");
+            }
+            await fetchDashboardData();
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || err?.message || "Unable to open KYC/KYB registration. Please try again.");
+        } finally {
+            setIsStartingCompliance(false);
+        }
+    };
+
+    const guardFinancialAction = (onAllowed: () => void) => {
+        if (!isFullyVerified) {
+            toast.error("Account restricted until KYC/KYB compliance is approved and your account is active.");
+            return;
+        }
+        onAllowed();
+    };
 
     // Calculate pending settlements sum from active in-flight trades or reserved balance
     const pendingSettlementTrades = trades.filter((t) =>
@@ -140,9 +284,9 @@ export default function MergedBusinessCustomerDashboard() {
                                 Verified Institutional Account
                             </span>
                         ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                Verification In Progress ({completedStepsCount}/4)
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${stageMeta.badgeClass}`}>
+                                <Clock className="w-3.5 h-3.5" />
+                                {stageMeta.label}
                             </span>
                         )}
                     </div>
@@ -162,8 +306,9 @@ export default function MergedBusinessCustomerDashboard() {
                     </Button>
 
                     <Button
-                        onClick={() => setShowNewTradeModal(true)}
-                        className="bg-[#C9A227] hover:bg-[#b08e20] text-white text-xs font-bold px-5 py-2.5 h-auto rounded-lg shadow-sm gap-2 transition-all hover:scale-[1.02]"
+                        onClick={() => guardFinancialAction(() => setShowNewTradeModal(true))}
+                        disabled={!isFullyVerified}
+                        className="bg-[#C9A227] hover:bg-[#b08e20] disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 h-auto rounded-lg shadow-sm gap-2 transition-all hover:scale-[1.02]"
                     >
                         <Send className="w-4 h-4" />
                         Start Transfer
@@ -171,7 +316,7 @@ export default function MergedBusinessCustomerDashboard() {
                 </div>
             </div>
 
-            {/* ── Verification Process Card (Shown if not fully verified) ── */}
+            {/* ── Welcome & Compliance Onboarding Card (Shown if not Active) ── */}
             {!isFullyVerified && (
                 <div
                     className="bg-white p-5 md:p-6 rounded-2xl border shadow-sm space-y-4"
@@ -179,41 +324,54 @@ export default function MergedBusinessCustomerDashboard() {
                 >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4" style={{ borderColor: "#E1E3E6" }}>
                         <div className="flex items-start gap-3">
-                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[#C9A227]">
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[#C9A227] shrink-0">
                                 <ShieldCheck className="w-5 h-5" />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <h2 className="text-base font-bold text-slate-900">
-                                        Account Verification & Onboarding
+                                        {complianceStage === "KYC_KYB_REQUIRED" ? "Welcome to PapaEgo!" : "Account Compliance & Activation"}
                                     </h2>
-                                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                                        {completedStepsCount}/4 Steps Complete
+                                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageMeta.badgeClass}`}>
+                                        {stageMeta.label}
                                     </span>
                                 </div>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Complete compliance verification to unlock full cross-border limits and dedicated U.S. banking.
+                                <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
+                                    {stageMeta.description}
                                 </p>
                             </div>
                         </div>
 
-                        <Link href="/customer/onboarding">
-                            <Button
-                                size="sm"
-                                className="bg-[#012333] hover:bg-[#02354d] text-white text-xs font-bold px-4 py-2 h-auto rounded-lg shadow-sm gap-1.5"
-                            >
-                                Continue Onboarding
-                                <ChevronRight className="w-3.5 h-3.5 text-[#C9A227]" />
-                            </Button>
-                        </Link>
+                        <div className="flex items-center gap-2 shrink-0">
+                            {complianceStage === "REGISTRATION_INCOMPLETE" ? (
+                                <Link href="/business/onboarding">
+                                    <Button
+                                        size="sm"
+                                        className="bg-[#012333] hover:bg-[#02354d] text-white text-xs font-bold px-5 py-2.5 h-auto rounded-lg shadow-sm gap-1.5"
+                                    >
+                                        Complete Registration
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#C9A227]" />
+                                    </Button>
+                                </Link>
+                            ) : stageMeta.showCta ? (
+                                <Button
+                                    size="sm"
+                                    onClick={handleStartCompliance}
+                                    disabled={isStartingCompliance}
+                                    className="bg-[#C9A227] hover:bg-[#b08e20] text-white text-xs font-bold px-5 py-2.5 h-auto rounded-lg shadow-sm gap-1.5"
+                                >
+                                    {isStartingCompliance ? "Opening..." : stageMeta.ctaLabel}
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </Button>
+                            ) : null}
+                        </div>
                     </div>
 
-                    {/* 4 Steps Verification Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                        {/* Step 1: Organization Details */}
+                    {/* 3-Stage Journey Summary */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                         <div className="p-3.5 rounded-xl border bg-slate-50/60 border-slate-200 flex items-center justify-between">
                             <div>
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Step 1</div>
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stage 1</div>
                                 <div className="text-xs font-bold text-slate-900 mt-0.5">Organization Profile</div>
                             </div>
                             {step1Done ? (
@@ -227,11 +385,10 @@ export default function MergedBusinessCustomerDashboard() {
                             )}
                         </div>
 
-                        {/* Step 2: Trade Qualification */}
                         <div className="p-3.5 rounded-xl border bg-slate-50/60 border-slate-200 flex items-center justify-between">
                             <div>
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Step 2</div>
-                                <div className="text-xs font-bold text-slate-900 mt-0.5">Qualification</div>
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stage 2</div>
+                                <div className="text-xs font-bold text-slate-900 mt-0.5">Business Qualification</div>
                             </div>
                             {qualificationOutcome === "QUALIFIED" ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -248,54 +405,14 @@ export default function MergedBusinessCustomerDashboard() {
                             )}
                         </div>
 
-                        {/* Step 3: Identity KYC */}
                         <div className="p-3.5 rounded-xl border bg-slate-50/60 border-slate-200 flex items-center justify-between">
                             <div>
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Step 3</div>
-                                <div className="text-xs font-bold text-slate-900 mt-0.5">Director KYC</div>
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stage 3</div>
+                                <div className="text-xs font-bold text-slate-900 mt-0.5">KYC/KYB Registration</div>
                             </div>
-                            {kycStatus === "APPROVED" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                    <CheckCircle2 className="w-3 h-3" /> Approved
-                                </span>
-                            ) : kycStatus === "SUBMITTED" || kycStatus === "PROCESSING" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                    <Clock className="w-3 h-3" /> In Review
-                                </span>
-                            ) : kycStatus === "REJECTED" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                                    Action Req
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                                    Pending
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Step 4: Business KYB & Documents */}
-                        <div className="p-3.5 rounded-xl border bg-slate-50/60 border-slate-200 flex items-center justify-between">
-                            <div>
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Step 4</div>
-                                <div className="text-xs font-bold text-slate-900 mt-0.5">Corporate KYB</div>
-                            </div>
-                            {kybStatus === "APPROVED" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                    <CheckCircle2 className="w-3 h-3" /> Approved
-                                </span>
-                            ) : kybStatus === "SUBMITTED" || kybStatus === "PROCESSING" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                    <Clock className="w-3 h-3" /> In Review
-                                </span>
-                            ) : kybStatus === "REJECTED" ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                                    Action Req
-                                </span>
-                            ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                                    Pending
-                                </span>
-                            )}
+                            <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border ${stageMeta.badgeClass}`}>
+                                {stageMeta.label}
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -369,8 +486,9 @@ export default function MergedBusinessCustomerDashboard() {
                         <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => setShowFundModal(true)}
-                            className="text-xs font-bold text-[#C9A227] hover:text-[#a8861d] p-0 h-auto"
+                            onClick={() => guardFinancialAction(() => setShowFundModal(true))}
+                            disabled={!isFullyVerified}
+                            className="text-xs font-bold text-[#C9A227] hover:text-[#a8861d] disabled:opacity-50 p-0 h-auto"
                         >
                             + Fund Ledger
                         </Button>
@@ -503,8 +621,9 @@ export default function MergedBusinessCustomerDashboard() {
                         <p className="text-xs text-slate-500">No recent activity found on your treasury ledger.</p>
                         <Button
                             size="sm"
-                            onClick={() => setShowNewTradeModal(true)}
-                            className="bg-[#C9A227] hover:bg-[#b08e20] text-white text-xs font-semibold"
+                            onClick={() => guardFinancialAction(() => setShowNewTradeModal(true))}
+                            disabled={!isFullyVerified}
+                            className="bg-[#C9A227] hover:bg-[#b08e20] disabled:opacity-50 text-white text-xs font-semibold"
                         >
                             Initiate First Trade
                         </Button>
