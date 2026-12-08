@@ -158,9 +158,51 @@ export default function AdminOrganizationDetailPage() {
                 toast.success(`✅ Pushed to FV Bank Sandbox! App ID: ${res.fvBankApplicationId} (${res.fvBankStatus})`);
             }
             queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+            queryClient.invalidateQueries({ queryKey: ["admin-fvbank-status", id] });
         },
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to push to FV Bank Sandbox")
     });
+
+    // Live FV Bank Required Documents & Status
+    const { data: fvBankStatus, isFetching: isFetchingFvStatus, refetch: refetchFvStatus } = useQuery({
+        queryKey: ["admin-fvbank-status", id],
+        queryFn: () => adminOrganizationsApi.getFvBankStatus(id),
+        enabled: !!id && !!org?.kybRequest?.fvBankApplicationId && !org.kybRequest.fvBankApplicationId.startsWith("dc_") && !org.kybRequest.fvBankApplicationId.startsWith("fv_app_"),
+    });
+
+    // Live Stablecoin Wallet Status & Provisioning
+    const { data: stablecoinWallet, refetch: refetchStablecoin } = useQuery({
+        queryKey: ["admin-stablecoin-wallet", id],
+        queryFn: () => adminOrganizationsApi.getStablecoinWallet(id),
+        enabled: !!id && !!org,
+    });
+
+    const provisionStablecoinMutation = useMutation({
+        mutationFn: () => adminOrganizationsApi.provisionStablecoinWallet({ organizationId: id, blockchain: "ETH", currency: "USDC" }),
+        onSuccess: (res) => {
+            toast.success(res.address ? `Stablecoin wallet ready: ${res.address}` : (res.message || "Stablecoin wallet provisioning initiated"));
+            refetchStablecoin();
+        },
+        onError: (err: any) => toast.error(err.response?.data?.error || "Failed to provision stablecoin wallet")
+    });
+
+    const handleUploadFvDoc = async (documentType: string, individualId: string | undefined, file: File) => {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("documentType", documentType);
+        if (individualId) fd.append("individualId", individualId);
+        try {
+            toast.loading(`Uploading ${documentType} to FV Bank...`);
+            await adminOrganizationsApi.uploadFvBankDocument(id, fd);
+            toast.dismiss();
+            toast.success(`${documentType} uploaded to FV Bank!`);
+            refetchFvStatus();
+            queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+        } catch (err: any) {
+            toast.dismiss();
+            toast.error(err?.response?.data?.error || `Failed to upload ${documentType}`);
+        }
+    };
 
     if (isLoading) {
         return (
@@ -717,6 +759,69 @@ export default function AdminOrganizationDetailPage() {
                                             </div>
                                         </div>
                                     )}
+
+                                    {/* Live FV Bank Required Documents & Stablecoin Wallet */}
+                                    {fvBankStatus?.live && (
+                                        <div className="mt-3 pt-3 border-t border-purple-200/70 space-y-2.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-bold text-purple-900 text-xs">
+                                                    FV Bank Required Documents ({fvBankStatus.documents.length})
+                                                </span>
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() => refetchFvStatus()}
+                                                    disabled={isFetchingFvStatus}
+                                                    className="h-6 px-2 text-[11px] text-purple-700"
+                                                >
+                                                    {isFetchingFvStatus ? "Refreshing..." : "Refresh Docs"}
+                                                </Button>
+                                            </div>
+                                            <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                                                {fvBankStatus.documents.map((d, idx) => (
+                                                    <div key={`${d.DocumentType}-${idx}`} className="flex items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-lg border border-purple-100 text-[11px]">
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="font-semibold text-slate-800 truncate">{d.Title || d.DocumentType}</p>
+                                                            <p className="text-[10px] text-slate-500 font-mono">
+                                                                {d.DocumentType} • State: <span className="font-bold uppercase">{d.State}</span>
+                                                            </p>
+                                                        </div>
+                                                        <label className="cursor-pointer shrink-0 px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold text-[10px]">
+                                                            Upload
+                                                            <input
+                                                                type="file"
+                                                                accept=".pdf,.png,.jpg,.jpeg"
+                                                                className="hidden"
+                                                                onChange={(e) => {
+                                                                    const f = e.target.files?.[0];
+                                                                    if (f) handleUploadFvDoc(d.DocumentType, d.IndividualId, f);
+                                                                    e.target.value = "";
+                                                                }}
+                                                            />
+                                                        </label>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="mt-3 pt-3 border-t border-purple-200/70 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="text-[11px]">
+                                            <span className="font-bold text-slate-700">Stablecoin Wallet (ETH / USDC): </span>
+                                            <span className="font-mono text-slate-800">
+                                                {stablecoinWallet?.address || stablecoinWallet?.message || "Wallet address not yet available"}
+                                            </span>
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => provisionStablecoinMutation.mutate()}
+                                            disabled={provisionStablecoinMutation.isPending}
+                                            className="h-6 px-2.5 text-[11px] bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                                        >
+                                            {provisionStablecoinMutation.isPending ? "Provisioning..." : "Provision / Refresh Wallet"}
+                                        </Button>
+                                    </div>
                                 </div>
 
                                 {/* Admin Action Controls for KYB */}

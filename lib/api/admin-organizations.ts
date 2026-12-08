@@ -208,6 +208,38 @@ export const adminOrganizationsApi = {
         return res.data;
     },
 
+    getFvBankStatus: async (id: string): Promise<{
+        organizationId: string;
+        fvBankApplicationId: string | null;
+        applicationNo?: string;
+        live: boolean;
+        applicationState?: { State: string; Title?: string } | null;
+        accountOpeningStatus?: string | null;
+        kyc: Array<{ State: string; IndividualId: string; Title: string; Link?: string }>;
+        documents: Array<{ State: string; RecordId?: string; IndividualId?: string; Title: string; DocumentType: string; DocumentLabel?: string; Remark?: string }>;
+        asks: Array<Record<string, any>>;
+    }> => {
+        const res = await api.get(`/admin/organizations/${id}/fvbank-status`);
+        return res.data;
+    },
+
+    uploadFvBankDocument: async (id: string, formData: FormData) => {
+        const res = await api.post(`/admin/organizations/${id}/fvbank-documents`, formData, {
+            headers: { "Content-Type": "multipart/form-data" }
+        });
+        return res.data;
+    },
+
+    getStablecoinWallet: async (organizationId: string): Promise<{ userId: string; address: string | null; blockchain: string; currency: string; status: string; message?: string }> => {
+        const res = await api.get(`/banking/fvbank/stablecoin-wallet?organizationId=${organizationId}`);
+        return res.data;
+    },
+
+    provisionStablecoinWallet: async (payload: { organizationId: string; blockchain?: "ETH" | "SOLANA"; currency?: "USDC" | "PYUSD" | "USDT" }) => {
+        const res = await api.post(`/banking/fvbank/stablecoin-wallet`, payload);
+        return res.data;
+    },
+
     deleteOrganization: async (id: string): Promise<{ success: boolean; message: string }> => {
         const res = await api.delete(`/admin/organizations/${id}`);
         return res.data;

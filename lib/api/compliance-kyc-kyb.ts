@@ -159,5 +159,24 @@ export const complianceApi = {
         apiClient.get<ComplianceStatus>(`/compliance/status?organizationId=${organizationId}`),
 
     getHistory: (organizationId: string) =>
-        apiClient.get<{ history: StatusHistoryEntry[] }>(`/compliance/history?organizationId=${organizationId}`)
+        apiClient.get<{ history: StatusHistoryEntry[] }>(`/compliance/history?organizationId=${organizationId}`),
+
+    // FV Bank Compliance Sync & Required Documents
+    getFvBankStatus: (organizationId?: string) =>
+        apiClient.get<{
+            organizationId: string;
+            fvBankApplicationId: string | null;
+            applicationNo?: string;
+            live: boolean;
+            applicationState?: { State: string; Title?: string } | null;
+            accountOpeningStatus?: string | null;
+            kyc: Array<{ State: string; IndividualId: string; Title: string; Link?: string }>;
+            documents: Array<{ State: string; RecordId?: string; IndividualId?: string; Title: string; DocumentType: string; DocumentLabel?: string; Remark?: string }>;
+            asks: Array<Record<string, any>>;
+        }>(`/compliance/fvbank/status${organizationId ? `?organizationId=${organizationId}` : ""}`),
+
+    uploadFvBankDocument: (formData: FormData) =>
+        api.post("/compliance/fvbank/documents", formData, {
+            headers: { "Content-Type": "multipart/form-data" }
+        }).then(r => r.data as { message: string; document: VerificationDocument; fvBankDocumentId?: string | null }),
 };
