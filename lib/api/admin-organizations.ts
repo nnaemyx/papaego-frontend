@@ -240,6 +240,16 @@ export const adminOrganizationsApi = {
         return res.data;
     },
 
+    simulateCompleteOnboarding: async (id: string, remark?: string): Promise<{
+        message: string;
+        organizationStatus: string;
+        fvBankApplicationId: string | null;
+        sequenceSteps?: Array<{ step: string; ok: boolean; error?: string }>;
+    }> => {
+        const res = await api.post(`/admin/organizations/${id}/simulate-complete-onboarding`, { remark });
+        return res.data;
+    },
+
     deleteOrganization: async (id: string): Promise<{ success: boolean; message: string }> => {
         const res = await api.delete(`/admin/organizations/${id}`);
         return res.data;

@@ -186,6 +186,18 @@ export default function AdminOrganizationDetailPage() {
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to provision stablecoin wallet")
     });
 
+    // One-click Simulate & Complete Onboarding Mutation
+    const simulateCompleteOnboardingMutation = useMutation({
+        mutationFn: () => adminOrganizationsApi.simulateCompleteOnboarding(id),
+        onSuccess: (res) => {
+            toast.success(res.message || "Onboarding simulated and completed!");
+            queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+            queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
+            queryClient.invalidateQueries({ queryKey: ["admin-fvbank-status", id] });
+        },
+        onError: (err: any) => toast.error(err.response?.data?.error || "Failed to simulate onboarding completion")
+    });
+
     const handleUploadFvDoc = async (documentType: string, individualId: string | undefined, file: File) => {
         const fd = new FormData();
         fd.append("file", file);
@@ -316,6 +328,18 @@ export default function AdminOrganizationDetailPage() {
                     >
                         <ExternalLink className="w-4 h-4" />
                         {pushToFvBankMutation.isPending ? "Pushing..." : "Push to FV Bank Sandbox"}
+                    </Button>
+
+                    {/* Simulate & Complete Onboarding — one-click end-to-end admin simulation */}
+                    <Button
+                        size="sm"
+                        onClick={() => simulateCompleteOnboardingMutation.mutate()}
+                        disabled={simulateCompleteOnboardingMutation.isPending}
+                        title="Simulate FV Bank approvals, approve KYC/KYB, activate the organization, and provision banking"
+                        className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold gap-1.5"
+                    >
+                        <Activity className="w-4 h-4" />
+                        {simulateCompleteOnboardingMutation.isPending ? "Simulating..." : "Simulate & Complete Onboarding"}
                     </Button>
 
                     <Button
