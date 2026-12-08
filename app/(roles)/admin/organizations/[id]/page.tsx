@@ -787,10 +787,15 @@ export default function AdminOrganizationDetailPage() {
                                     {/* Live FV Bank Required Documents & Stablecoin Wallet */}
                                     {fvBankStatus?.live && (
                                         <div className="mt-3 pt-3 border-t border-purple-200/70 space-y-2.5">
-                                            <div className="flex items-center justify-between">
-                                                <span className="font-bold text-purple-900 text-xs">
-                                                    FV Bank Required Documents ({fvBankStatus.documents.length})
-                                                </span>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div>
+                                                    <span className="font-bold text-purple-900 text-xs">
+                                                        FV Bank Required Documents ({fvBankStatus.documents.length})
+                                                    </span>
+                                                    <span className="ml-2 text-[10px] font-medium text-slate-500">
+                                                        Accepted formats: PDF, PNG, JPEG
+                                                    </span>
+                                                </div>
                                                 <Button
                                                     size="sm"
                                                     variant="ghost"
@@ -807,14 +812,14 @@ export default function AdminOrganizationDetailPage() {
                                                         <div className="min-w-0 flex-1">
                                                             <p className="font-semibold text-slate-800 truncate">{d.Title || d.DocumentType}</p>
                                                             <p className="text-[10px] text-slate-500 font-mono">
-                                                                {d.DocumentType} • State: <span className="font-bold uppercase">{d.State}</span>
+                                                                {d.DocumentType} • State: <span className="font-bold uppercase">{d.State}</span> • PDF / PNG / JPEG
                                                             </p>
                                                         </div>
-                                                        <label className="cursor-pointer shrink-0 px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold text-[10px]">
-                                                            Upload
+                                                        <label className="cursor-pointer shrink-0 px-2.5 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold text-[10px] whitespace-nowrap">
+                                                            Upload (PDF/PNG/JPG)
                                                             <input
                                                                 type="file"
-                                                                accept=".pdf,.png,.jpg,.jpeg"
+                                                                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                                                                 className="hidden"
                                                                 onChange={(e) => {
                                                                     const f = e.target.files?.[0];
