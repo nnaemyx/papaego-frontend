@@ -103,6 +103,14 @@ export default function SupplierDetailPage({
         onError: () => toast.error("Failed to unlink customer"),
     });
 
+    const pushToFvBankMutation = useMutation({
+        mutationFn: () => suppliersApi.pushToFvBank(id),
+        onSuccess: (res) => {
+            toast.success(res.message);
+        },
+        onError: (err: any) => toast.error(err?.response?.data?.error || "Failed to push supplier to FV Bank"),
+    });
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
@@ -207,14 +215,24 @@ export default function SupplierDetailPage({
                                 </Button>
                             </>
                         ) : (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setIsEditing(true)}
-                            >
-                                <Pencil className="w-4 h-4 mr-1" />
-                                Edit
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={() => pushToFvBankMutation.mutate()}
+                                    disabled={pushToFvBankMutation.isPending}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                                >
+                                    {pushToFvBankMutation.isPending ? "Pushing..." : "Push to FV Bank Counterparty"}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsEditing(true)}
+                                >
+                                    <Pencil className="w-4 h-4 mr-1" />
+                                    Edit
+                                </Button>
+                            </div>
                         )}
                     </div>
                 </div>

@@ -385,13 +385,32 @@ export default function AdminSuppliersPage() {
                                 </div>
                             )}
 
-                            <Link
-                                href={`/admin/suppliers/${supplier.id}`}
-                                className="block text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-80"
-                                style={{ color: "#C9A227", backgroundColor: "#FFF8E1" }}
-                            >
-                                View Details →
-                            </Link>
+                            <div className="flex items-center gap-2">
+                                <Link
+                                    href={`/admin/suppliers/${supplier.id}`}
+                                    className="flex-1 text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-80"
+                                    style={{ color: "#C9A227", backgroundColor: "#FFF8E1" }}
+                                >
+                                    View Details →
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            toast.loading(`Pushing ${supplier.businessName} to FV Bank...`);
+                                            const res = await suppliersApi.pushToFvBank(supplier.id);
+                                            toast.dismiss();
+                                            toast.success(res.message);
+                                        } catch (err: any) {
+                                            toast.dismiss();
+                                            toast.error(err?.response?.data?.error || "Failed to push supplier to FV Bank");
+                                        }
+                                    }}
+                                    className="px-2.5 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors whitespace-nowrap"
+                                >
+                                    Push to FV Bank
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </div>

@@ -66,4 +66,9 @@ export const suppliersApi = {
         const response = await api.get(`/admin/suppliers/by-customer/${customerId}`);
         return response.data;
     },
+
+    pushToFvBank: async (id: string): Promise<{ message: string; fvUserId: string; counterpartyId: string; instrumentId?: string | null }> => {
+        const response = await api.post(`/admin/suppliers/${id}/push-to-fvbank`);
+        return response.data;
+    },
 };
