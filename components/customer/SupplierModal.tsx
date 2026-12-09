@@ -14,6 +14,12 @@ interface Supplier {
     routingCode?: string;
     currency?: string;
     address?: string;
+    bankAddress?: string;
+    bankCity?: string;
+    bankState?: string;
+    bankPostalCode?: string;
+    bankCountry?: string;
+    accountType?: "Checking" | "Saving";
 }
 
 interface SupplierModalProps {
@@ -34,6 +40,12 @@ export function SupplierModal({ isOpen, onClose, onSave, initialData }: Supplier
         routingCode: "",
         currency: "USD",
         address: "",
+        bankAddress: "",
+        bankCity: "",
+        bankState: "",
+        bankPostalCode: "",
+        bankCountry: "US",
+        accountType: "Checking",
     });
     const [existingSuppliers, setExistingSuppliers] = useState<Supplier[]>([]);
     const [swiftError, setSwiftError] = useState<string | null>(null);
@@ -84,6 +96,12 @@ export function SupplierModal({ isOpen, onClose, onSave, initialData }: Supplier
                     routingCode: "",
                     currency: "USD",
                     address: "",
+                    bankAddress: "",
+                    bankCity: "",
+                    bankState: "",
+                    bankPostalCode: "",
+                    bankCountry: "US",
+                    accountType: "Checking",
                 });
                 setSwiftError(null);
                 setSwiftInfo(null);
@@ -286,6 +304,80 @@ export function SupplierModal({ isOpen, onClose, onSave, initialData }: Supplier
                                     <option value="AED">AED - UAE Dirham</option>
                                     <option value="NGN">NGN - Nigerian Naira</option>
                                 </select>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Account Type</label>
+                                <select
+                                    value={formData.accountType || "Checking"}
+                                    onChange={(e) => setFormData({ ...formData, accountType: e.target.value as "Checking" | "Saving" })}
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                >
+                                    <option value="Checking">Checking</option>
+                                    <option value="Saving">Saving</option>
+                                </select>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Bank Street Address</label>
+                                <input
+                                    type="text"
+                                    value={formData.bankAddress || ""}
+                                    onChange={(e) => setFormData({ ...formData, bankAddress: e.target.value })}
+                                    placeholder="e.g. 270 Park Avenue"
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Bank City</label>
+                                <input
+                                    type="text"
+                                    value={formData.bankCity || ""}
+                                    onChange={(e) => setFormData({ ...formData, bankCity: e.target.value })}
+                                    placeholder="e.g. New York"
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Bank State / Region</label>
+                                <input
+                                    type="text"
+                                    value={formData.bankState || ""}
+                                    onChange={(e) => setFormData({ ...formData, bankState: e.target.value })}
+                                    placeholder="e.g. NY"
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Bank Postal / ZIP Code</label>
+                                <input
+                                    type="text"
+                                    value={formData.bankPostalCode || ""}
+                                    onChange={(e) => setFormData({ ...formData, bankPostalCode: e.target.value })}
+                                    placeholder="e.g. 10017"
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-semibold text-[#012333]">Bank Country (ISO-2)</label>
+                                <input
+                                    type="text"
+                                    maxLength={2}
+                                    value={formData.bankCountry || "US"}
+                                    onChange={(e) => setFormData({ ...formData, bankCountry: e.target.value.toUpperCase() })}
+                                    placeholder="US"
+                                    className="w-full h-12 px-4 rounded-xl border bg-gray-50 focus:bg-white transition-all outline-none focus:ring-2 focus:ring-[#C9A227]/50 uppercase"
+                                    style={{ borderColor: "#E1E3E6" }}
+                                />
                             </div>
                         </div>
                     </form>

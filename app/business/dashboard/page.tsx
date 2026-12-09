@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
 import { organizationsApi, type Organization } from "@/lib/api/organizations";
+import { complianceApi } from "@/lib/api/compliance-kyc-kyb";
 import { customerApi, type CustomerTrade, type CustomerTradeRequest, type FxRate } from "@/lib/api/customer";
 import { NewTransactionModal } from "@/components/customer/NewTransactionModal";
 import { PapaEgoFundModal } from "@/components/customer/PapaEgoFundModal";
@@ -37,6 +38,9 @@ export default function MergedBusinessCustomerDashboard() {
     const [showNewTradeModal, setShowNewTradeModal] = useState(false);
     const [showFundModal, setShowFundModal] = useState(false);
     const [isStartingCompliance, setIsStartingCompliance] = useState(false);
+    const [fvBankDocs, setFvBankDocs] = useState<Array<{ State: string; IndividualId?: string; Title: string; DocumentType: string; Remark?: string }>>([]);
+    const [fvBankKyc, setFvBankKyc] = useState<Array<{ State: string; IndividualId: string; Title: string; Link?: string }>>([]);
+    const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
 
     const fetchDashboardData = useCallback(async () => {
         setIsLoading(true);
@@ -44,6 +48,17 @@ export default function MergedBusinessCustomerDashboard() {
             const orgRes = await organizationsApi.getMyOrganization().catch(() => null);
             if (orgRes?.organization) {
                 setOrg(orgRes.organization);
+                const appId = orgRes.organization.kybRequest?.fvBankApplicationId;
+                if (appId && !appId.startsWith("dc_") && !appId.startsWith("fv_app_")) {
+                    complianceApi.getFvBankStatus(orgRes.organization.id)
+                        .then((fvRes) => {
+                            if (fvRes?.live) {
+                                setFvBankDocs(fvRes.documents || []);
+                                setFvBankKyc(fvRes.kyc || []);
+                            }
+                        })
+                        .catch(() => {});
+                }
             }
 
             const [tradesRes, requestsRes, statsRes] = await Promise.all([
@@ -250,6 +265,28 @@ export default function MergedBusinessCustomerDashboard() {
         }
     };
 
+    const handleCustomerUploadFvDoc = async (documentType: string, individualId: string | undefined, file: File) => {
+        if (!org?.id) return;
+        setUploadingDocType(documentType);
+        const fd = new FormData();
+        fd.append("organizationId", org.id);
+        fd.append("documentType", documentType);
+        if (individualId) fd.append("individualId", individualId);
+        fd.append("file", file);
+        try {
+            toast.loading(`Uploading ${documentType}...`);
+            await complianceApi.uploadFvBankDocument(fd);
+            toast.dismiss();
+            toast.success("Document submitted to FV Bank!");
+            await fetchDashboardData();
+        } catch (err: any) {
+            toast.dismiss();
+            toast.error(err?.response?.data?.error || "Failed to upload document");
+        } finally {
+            setUploadingDocType(null);
+        }
+    };
+
     const guardFinancialAction = (onAllowed: () => void) => {
         if (!isFullyVerified) {
             toast.error("Account restricted until KYC/KYB compliance is approved and your account is active.");
@@ -415,6 +452,76 @@ export default function MergedBusinessCustomerDashboard() {
                             </span>
                         </div>
                     </div>
+
+                    {/* Customer-facing FV Bank Required Documents & KYC Upload */}
+                    {(fvBankDocs.length > 0 || fvBankKyc.length > 0) && (
+                        <div className="pt-3 border-t border-slate-200 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                        Required Compliance Documents ({fvBankDocs.length})
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        Upload all required verification documents directly below (Accepted: PDF, PNG, JPEG).
+                                    </p>
+                                </div>
+                                {fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link) && (
+                                    <a
+                                        href={fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link)?.Link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-3 py-1.5 rounded-lg bg-[#012333] text-white text-[11px] font-bold hover:bg-[#02354d] transition-colors"
+                                    >
+                                        Complete Identity KYC →
+                                    </a>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                                {fvBankDocs.map((d, idx) => {
+                                    const stateLower = String(d.State || "").toLowerCase();
+                                    const isDone = stateLower === "approved" || stateLower === "submitted";
+                                    const isUploading = uploadingDocType === d.DocumentType;
+                                    return (
+                                        <div
+                                            key={`${d.DocumentType}-${idx}`}
+                                            className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-200 text-xs"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-semibold text-slate-800 truncate" title={d.Title}>
+                                                    {d.Title || d.DocumentType}
+                                                </p>
+                                                <p className="text-[10px] text-slate-500 mt-0.5">
+                                                    Status:{" "}
+                                                    <span className={`font-bold uppercase ${stateLower === "approved" ? "text-emerald-700" : stateLower === "submitted" ? "text-blue-700" : "text-amber-700"}`}>
+                                                        {d.State}
+                                                    </span>
+                                                    {" · PDF / PNG / JPEG"}
+                                                </p>
+                                            </div>
+                                            <label className={`cursor-pointer shrink-0 px-2.5 py-1.5 rounded-lg font-bold text-[11px] border transition-colors whitespace-nowrap ${
+                                                isDone
+                                                    ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                                                    : "bg-[#C9A227] text-white border-[#C9A227] hover:bg-[#b08e20]"
+                                            }`}>
+                                                {isUploading ? "Uploading..." : isDone ? "Re-upload" : "Upload"}
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                                                    disabled={isUploading}
+                                                    className="hidden"
+                                                    onChange={(e) => {
+                                                        const f = e.target.files?.[0];
+                                                        if (f) handleCustomerUploadFvDoc(d.DocumentType, d.IndividualId, f);
+                                                        e.target.value = "";
+                                                    }}
+                                                />
+                                            </label>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 
