@@ -145,6 +145,17 @@ export default function AdminOrganizationDetailPage() {
         onError: (err: any) => toast.error(err.response?.data?.error || "Failed to provision bank account")
     });
 
+    // Sync Bank Account Mutation
+    const syncBankMutation = useMutation({
+        mutationFn: () => adminOrganizationsApi.syncBank(id),
+        onSuccess: (res) => {
+            toast.success(res.message || "Bank account synchronized with FV Bank!");
+            queryClient.invalidateQueries({ queryKey: ["admin-organization-detail", id] });
+            queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
+        },
+        onError: (err: any) => toast.error(err.response?.data?.error || "Failed to sync bank account")
+    });
+
     // Push to FV Bank Sandbox Mutation
     const pushToFvBankMutation = useMutation({
         mutationFn: () => adminOrganizationsApi.pushToFvBank(id),
@@ -314,6 +325,19 @@ export default function AdminOrganizationDetailPage() {
                         >
                             <Landmark className="w-4 h-4 text-[#C9A227]" />
                             Provision U.S. Bank Account
+                        </Button>
+                    )}
+
+                    {org.bankAccount && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => syncBankMutation.mutate()}
+                            disabled={syncBankMutation.isPending}
+                            className="text-emerald-700 border-emerald-200 hover:bg-emerald-50 text-xs font-semibold gap-1.5"
+                        >
+                            <Landmark className="w-4 h-4" />
+                            {syncBankMutation.isPending ? "Syncing Bank..." : "Sync Bank Account"}
                         </Button>
                     )}
 
