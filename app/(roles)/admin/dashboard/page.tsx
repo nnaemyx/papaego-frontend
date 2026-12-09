@@ -62,6 +62,12 @@ export default function AdminGlobalDashboardPage() {
     staleTime: 60_000,
   });
 
+  const { data: fvBankBalance, isFetching: fetchingFvBalance, refetch: refetchFvBalance } = useQuery({
+    queryKey: ["fvbank-live-balance"],
+    queryFn: transactionsApi.getFvBankBalance,
+    staleTime: 30_000,
+  });
+
   const rawTrades = recentData?.trades ?? [];
   const rawDeposits = depositsData?.deposits ?? [];
   const rawLogs: AuditLogEntry[] = Array.isArray(auditLogsData) ? auditLogsData : [];
@@ -123,6 +129,29 @@ export default function AdminGlobalDashboardPage() {
             <p className="text-xs text-slate-400 max-w-sm">
               Perform test transactions, view provisioned customer accounts, and manage counterparties in the FV Bank Sandbox Portal.
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold font-mono">
+                FV Bank USD Balance:{" "}
+                {fvBankBalance
+                  ? `$${fvBankBalance.totalUsdBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : fetchingFvBalance
+                  ? "Fetching..."
+                  : "Unavailable"}
+                {fvBankBalance && (
+                  <span className="text-[10px] text-emerald-200/80 font-normal">
+                    ({fvBankBalance.accountCount} {fvBankBalance.accountCount === 1 ? "acct" : "accts"})
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => refetchFvBalance()}
+                disabled={fetchingFvBalance}
+                className="text-[11px] text-[#C9A227] hover:underline font-semibold disabled:opacity-50"
+              >
+                {fetchingFvBalance ? "Refreshing..." : "Refresh Balance"}
+              </button>
+            </div>
           </div>
         </div>
 

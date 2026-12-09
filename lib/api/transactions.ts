@@ -149,4 +149,34 @@ export const transactionsApi = {
         const response = await api.post("/admin/transactions", payload);
         return response.data;
     },
+
+    getFvBankBalance: async (): Promise<{
+        currency: string;
+        totalUsdBalance: number;
+        accountCount: number;
+        accounts: Array<{
+            userId: string;
+            name: string;
+            email: string;
+            accountNumber: string;
+            status: string;
+            isMainAccount: boolean;
+            availableBalance: number;
+            currentBalance: number;
+        }>;
+        fetchedAt: string;
+    }> => {
+        const response = await api.get("/banking/fvbank/balance");
+        return response.data;
+    },
+
+    simulateFvBankTransaction: async (payload: {
+        action: "accept" | "deny" | "cancel";
+        transactionNumber: string;
+        comments?: string;
+        tradeId?: string;
+    }): Promise<{ action: string; transactionNumber: string; message: string; data: any }> => {
+        const response = await api.post("/banking/fvbank/transactions/simulate", payload);
+        return response.data;
+    },
 };

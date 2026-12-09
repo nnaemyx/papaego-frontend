@@ -34,6 +34,7 @@ export default function AdminTransferReviewPage({
   const [selectedRoute, setSelectedRoute] = useState<"FV_BANK" | "USDT" | "SWIFT">("FV_BANK");
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [showChat, setShowChat] = useState(false);
+  const [fvTxNumber, setFvTxNumber] = useState("");
 
   // Unwrap params
   const { id } = use(params);
@@ -72,6 +73,25 @@ export default function AdminTransferReviewPage({
       queryClient.invalidateQueries({ queryKey: ["admin-transaction", id] });
     },
     onError: () => toast.error("Failed to approve transfer"),
+  });
+
+  const fvSimMutation = useMutation({
+    mutationFn: (action: "accept" | "deny" | "cancel") => {
+      const txNum = fvTxNumber.trim();
+      if (!txNum) throw new Error("Enter the FV Bank TransactionNumber (e.g. FV000757183)");
+      return transactionsApi.simulateFvBankTransaction({
+        action,
+        transactionNumber: txNum,
+        tradeId: id,
+      });
+    },
+    onSuccess: (res) => {
+      toast.success(`FV Bank Sandbox ${res.action.toUpperCase()}: ${res.message}`);
+      queryClient.invalidateQueries({ queryKey: ["admin-transaction", id] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || err?.message || "FV Bank sandbox simulation failed");
+    },
   });
 
   if (isLoading) {
@@ -474,6 +494,54 @@ export default function AdminTransferReviewPage({
             <p className="text-[11px] text-slate-400 text-center leading-relaxed">
               Approving will immediately lock the rate and initiate routing protocols.
             </p>
+
+            {/* FV Bank Sandbox Transaction Simulation (Accept / Deny / Cancel) */}
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800">
+                  FV Bank Sandbox Simulation
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">/sandbox/transaction/*</span>
+              </div>
+              <input
+                type="text"
+                value={fvTxNumber}
+                onChange={(e) => setFvTxNumber(e.target.value)}
+                placeholder="FV Bank Tx # (e.g. FV000757183)"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-400/40"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => fvSimMutation.mutate("accept")}
+                  disabled={fvSimMutation.isPending}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold h-8"
+                >
+                  Accept
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fvSimMutation.mutate("deny")}
+                  disabled={fvSimMutation.isPending}
+                  className="border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-bold h-8"
+                >
+                  Deny
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fvSimMutation.mutate("cancel")}
+                  disabled={fvSimMutation.isPending}
+                  className="border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold h-8"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
 
             {/* Receipt Upload Option */}
             <div className="pt-3 border-t border-slate-100">
