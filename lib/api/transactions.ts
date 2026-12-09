@@ -190,6 +190,9 @@ export const transactionsApi = {
             AuthorizationStatus: string;
             Currency: string;
             CreationType?: string;
+            FromName?: string;
+            ToName?: string;
+            Description?: string;
         }>;
         totalCount: number;
         currentPage: number;

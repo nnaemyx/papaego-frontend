@@ -303,6 +303,7 @@ export default function AdminPaymentObligationsPage() {
             <thead>
               <tr className="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <th className="py-3 px-6">FV BANK TX #</th>
+                <th className="py-3 px-6">FROM → TO</th>
                 <th className="py-3 px-6">TYPE</th>
                 <th className="py-3 px-6">AMOUNT</th>
                 <th className="py-3 px-6">STATUS</th>
@@ -313,7 +314,7 @@ export default function AdminPaymentObligationsPage() {
             <tbody className="divide-y divide-slate-100 text-xs">
               {!fvTxData?.transactions?.length ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
                     {isFetchingFvTx ? "Fetching live FV Bank transactions..." : "No FV Bank GMA transactions found."}
                   </td>
                 </tr>
@@ -324,6 +325,17 @@ export default function AdminPaymentObligationsPage() {
                     <tr key={tx.TransactionNumber} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-6 font-mono font-bold text-slate-900 whitespace-nowrap">
                         {tx.TransactionNumber}
+                      </td>
+                      <td className="py-3.5 px-6 text-slate-700 whitespace-nowrap">
+                        {tx.FromName || tx.ToName ? (
+                          <span>
+                            <span className="font-semibold text-slate-800">{tx.FromName || "—"}</span>
+                            {" → "}
+                            <span className="font-semibold text-slate-900">{tx.ToName || "—"}</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-6 text-slate-700 whitespace-nowrap">
                         {tx.DisplayTransferType || tx.TransferType}
