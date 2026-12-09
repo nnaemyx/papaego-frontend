@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { transactionsApi, type AdminTransaction } from "@/lib/api/transactions";
 import { NewPaymentModal } from "@/components/transactions/NewPaymentModal";
@@ -46,6 +48,29 @@ export default function AdminPaymentObligationsPage() {
   const rawTransactions: AdminTransaction[] = data?.trades ?? [];
   const total = data?.total ?? rawTransactions.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const {
+    data: fvTxData,
+    isFetching: isFetchingFvTx,
+    refetch: refetchFvTx,
+  } = useQuery({
+    queryKey: ["admin-fvbank-transactions"],
+    queryFn: () => transactionsApi.getFvBankTransactions(1, 25),
+    staleTime: 15_000,
+  });
+
+  const fvSimMutation = useMutation({
+    mutationFn: (payload: { action: "accept" | "deny" | "cancel"; transactionNumber: string }) =>
+      transactionsApi.simulateFvBankTransaction(payload),
+    onSuccess: (res) => {
+      toast.success(`FV Bank ${res.transactionNumber} (${res.action.toUpperCase()}): ${res.message}`);
+      refetchFvTx();
+      queryClient.invalidateQueries({ queryKey: ["fvbank-live-balance"] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || err?.message || "Failed to update FV Bank transaction");
+    },
+  });
 
   const filtered = rawTransactions.filter((t: any) => {
     const cur = t.receiveCurrency || t.sendCurrency || (t.transaction ? t.transaction.split("→")[1]?.trim() : "");
@@ -247,6 +272,115 @@ export default function AdminPaymentObligationsPage() {
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* ── Live FV Bank GMA Transactions (Treasury & Customer Transfers) ── */}
+      <div className="bg-white rounded-2xl border shadow-sm overflow-hidden" style={{ borderColor: "#E1E3E6" }}>
+        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              FV Bank GMA Live Transactions ({fvTxData?.totalCount ?? fvTxData?.transactions?.length ?? 0})
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Transfers initiated in FV Bank (e.g. Treasury → Customer FVNet / Wire / ACH). Approve, deny, or cancel pending sandbox transfers here.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => refetchFvTx()}
+            disabled={isFetchingFvTx}
+            className="text-xs font-semibold gap-1.5 h-8 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetchingFvTx ? "animate-spin" : ""}`} />
+            {isFetchingFvTx ? "Syncing..." : "Refresh FV Bank"}
+          </Button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <th className="py-3 px-6">FV BANK TX #</th>
+                <th className="py-3 px-6">TYPE</th>
+                <th className="py-3 px-6">AMOUNT</th>
+                <th className="py-3 px-6">STATUS</th>
+                <th className="py-3 px-6">DATE</th>
+                <th className="py-3 px-6 text-right">SANDBOX ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {!fvTxData?.transactions?.length ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                    {isFetchingFvTx ? "Fetching live FV Bank transactions..." : "No FV Bank GMA transactions found."}
+                  </td>
+                </tr>
+              ) : (
+                fvTxData.transactions.map((tx) => {
+                  const isPending = String(tx.AuthorizationStatus || "").toLowerCase() === "pending";
+                  return (
+                    <tr key={tx.TransactionNumber} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3.5 px-6 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {tx.TransactionNumber}
+                      </td>
+                      <td className="py-3.5 px-6 text-slate-700 whitespace-nowrap">
+                        {tx.DisplayTransferType || tx.TransferType}
+                      </td>
+                      <td className="py-3.5 px-6 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {tx.Currency} {Number(tx.Amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3.5 px-6 whitespace-nowrap">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                            isPending
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          }`}
+                        >
+                          • {tx.AuthorizationStatus}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-6 font-mono text-slate-500 whitespace-nowrap">
+                        {new Date(tx.Date).toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            disabled={fvSimMutation.isPending || !isPending}
+                            onClick={() => fvSimMutation.mutate({ action: "accept", transactionNumber: tx.TransactionNumber })}
+                            className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40"
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={fvSimMutation.isPending || !isPending}
+                            onClick={() => fvSimMutation.mutate({ action: "deny", transactionNumber: tx.TransactionNumber })}
+                            className="h-7 px-2.5 text-[11px] font-bold border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          >
+                            Deny
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={fvSimMutation.isPending || !isPending}
+                            onClick={() => fvSimMutation.mutate({ action: "cancel", transactionNumber: tx.TransactionNumber })}
+                            className="h-7 px-2.5 text-[11px] font-bold border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 

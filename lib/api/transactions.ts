@@ -179,4 +179,24 @@ export const transactionsApi = {
         const response = await api.post("/banking/fvbank/transactions/simulate", payload);
         return response.data;
     },
+
+    getFvBankTransactions: async (page = 1, limit = 25): Promise<{
+        transactions: Array<{
+            TransactionNumber: string;
+            Date: string;
+            Amount: string;
+            TransferType: string;
+            DisplayTransferType: string;
+            AuthorizationStatus: string;
+            Currency: string;
+            CreationType?: string;
+        }>;
+        totalCount: number;
+        currentPage: number;
+        pageSize: number;
+        fetchedAt: string;
+    }> => {
+        const response = await api.get("/banking/fvbank/transactions", { params: { page, limit } });
+        return response.data;
+    },
 };
