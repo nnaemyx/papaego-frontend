@@ -179,4 +179,14 @@ export const complianceApi = {
         api.post("/compliance/fvbank/documents", formData, {
             headers: { "Content-Type": "multipart/form-data" }
         }).then(r => r.data as { message: string; document: VerificationDocument; fvBankDocumentId?: string | null }),
+
+    submitFvBankApplicationForm: (payload: {
+        organizationId: string;
+        business: Record<string, any>;
+        primaryIndividual: Record<string, any>;
+    }) =>
+        apiClient.post<{ success: boolean; applicationId: string; message: string }>(
+            "/compliance/fvbank/application",
+            payload
+        ),
 };

@@ -15,6 +15,7 @@ import { complianceApi } from "@/lib/api/compliance-kyc-kyb";
 import { customerApi, type CustomerTrade, type CustomerTradeRequest, type FxRate } from "@/lib/api/customer";
 import { NewTransactionModal } from "@/components/customer/NewTransactionModal";
 import { PapaEgoFundModal } from "@/components/customer/PapaEgoFundModal";
+import { FvBankApplicationFormModal } from "@/components/customer/FvBankApplicationFormModal";
 import { TradeProgressStepper, getActiveStageBadge, type TradeStage } from "@/components/transactions/TradeProgressStepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export default function MergedBusinessCustomerDashboard() {
 
     const [showNewTradeModal, setShowNewTradeModal] = useState(false);
     const [showFundModal, setShowFundModal] = useState(false);
+    const [showFvApplicationModal, setShowFvApplicationModal] = useState(false);
     const [isStartingCompliance, setIsStartingCompliance] = useState(false);
     const [fvBankDocs, setFvBankDocs] = useState<Array<{ State: string; IndividualId?: string; Title: string; DocumentType: string; Remark?: string }>>([]);
     const [fvBankKyc, setFvBankKyc] = useState<Array<{ State: string; IndividualId: string; Title: string; Link?: string }>>([]);
@@ -465,16 +467,25 @@ export default function MergedBusinessCustomerDashboard() {
                                         Upload all required verification documents directly below (Accepted: PDF, PNG, JPEG).
                                     </p>
                                 </div>
-                                {fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link) && (
-                                    <a
-                                        href={fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link)?.Link}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="px-3 py-1.5 rounded-lg bg-[#012333] text-white text-[11px] font-bold hover:bg-[#02354d] transition-colors"
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowFvApplicationModal(true)}
+                                        className="px-3 py-1.5 rounded-lg bg-[#C9A227] text-white text-[11px] font-bold hover:bg-[#b08e20] transition-colors"
                                     >
-                                        Complete Identity KYC →
-                                    </a>
-                                )}
+                                        Complete Application Form
+                                    </button>
+                                    {fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link) && (
+                                        <a
+                                            href={fvBankKyc.find((k) => k.State?.toLowerCase() === "missing" && k.Link)?.Link}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="px-3 py-1.5 rounded-lg bg-[#012333] text-white text-[11px] font-bold hover:bg-[#02354d] transition-colors"
+                                        >
+                                            Complete Identity KYC →
+                                        </a>
+                                    )}
+                                </div>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                                 {fvBankDocs.map((d, idx) => {
@@ -824,6 +835,16 @@ export default function MergedBusinessCustomerDashboard() {
                     fetchDashboardData();
                 }}
             />
+
+            {org && (
+                <FvBankApplicationFormModal
+                    isOpen={showFvApplicationModal}
+                    onClose={() => setShowFvApplicationModal(false)}
+                    onSuccess={() => fetchDashboardData()}
+                    organization={org}
+                    user={user}
+                />
+            )}
         </div>
     );
 }
