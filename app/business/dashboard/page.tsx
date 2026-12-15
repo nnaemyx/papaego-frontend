@@ -249,17 +249,19 @@ export default function MergedBusinessCustomerDashboard() {
         setIsStartingCompliance(true);
         try {
             const res = await organizationsApi.submitToFvBank(org.id);
-            const targetUrl = res.onboardingUrl || res.kycLink;
-            if (targetUrl) {
-                window.open(targetUrl, "_blank", "noopener,noreferrer");
-                toast.success("KYC/KYB registration opened", {
-                    description: "Complete all required KYC/KYB forms and document uploads, then return to PapaEgo.",
-                    duration: 6000,
+            if (res.kycLink) {
+                window.open(res.kycLink, "_blank", "noopener,noreferrer");
+                toast.success("KYC/KYB registration started", {
+                    description: "Complete your identity verification in the new tab, and fill out the application form & documents below.",
+                    duration: 7000,
                 });
             } else {
-                toast.info("Compliance registration prepared. Please check your email or refresh status shortly.");
+                toast.success("Application created! Complete the compliance form and document uploads below.", {
+                    duration: 6000,
+                });
             }
             await fetchDashboardData();
+            setShowFvApplicationModal(true);
         } catch (err: any) {
             toast.error(err?.response?.data?.error || err?.message || "Unable to open KYC/KYB registration. Please try again.");
         } finally {
@@ -456,7 +458,7 @@ export default function MergedBusinessCustomerDashboard() {
                     </div>
 
                     {/* Customer-facing FV Bank Required Documents & KYC Upload */}
-                    {(fvBankDocs.length > 0 || fvBankKyc.length > 0) && (
+                    {(fvBankAppId || fvBankDocs.length > 0 || fvBankKyc.length > 0) && (
                         <div className="pt-3 border-t border-slate-200 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
