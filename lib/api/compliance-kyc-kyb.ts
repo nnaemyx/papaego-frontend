@@ -184,6 +184,7 @@ export const complianceApi = {
         organizationId: string;
         business: Record<string, any>;
         primaryIndividual: Record<string, any>;
+        additionalPeople?: Array<Record<string, any>>;
     }) =>
         apiClient.post<{ success: boolean; applicationId: string; message: string }>(
             "/compliance/fvbank/application",
