@@ -162,6 +162,7 @@ export function FvBankApplicationFormModal({
     const [passportNumber, setPassportNumber] = useState("");
     const [countryOfIssuance, setCountryOfIssuance] = useState(organization.country || "NG");
     const [taxId, setTaxId] = useState("");
+    const [ssn, setSsn] = useState("");
     const [role, setRole] = useState("ceo");
     const [accessType, setAccessType] = useState("NoGroup");
     const [ownershipPercentage, setOwnershipPercentage] = useState("100");
@@ -413,6 +414,7 @@ export function FvBankApplicationFormModal({
                     passportNumber: passportNumber.trim() || undefined,
                     countryOfIssuance: countryOfIssuance.trim() || nationality.trim(),
                     taxId: taxId.trim() || undefined,
+                    ssn: nationality.trim().toUpperCase() === "US" ? (ssn.replace(/\D/g, "").slice(0, 9) || undefined) : undefined,
                     role,
                     accessType,
                     ownershipPercentage: Number(ownershipPercentage) || 100,
@@ -942,9 +944,15 @@ export function FvBankApplicationFormModal({
                                     <input type="number" min="0" max="100" className={getInputCls()} value={ownershipPercentage} onChange={(e) => setOwnershipPercentage(e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Personal Tax ID / SSN</label>
+                                    <label className={labelCls}>Personal Tax ID (Optional for non-US)</label>
                                     <input className={getInputCls()} value={taxId} onChange={(e) => setTaxId(e.target.value)} />
                                 </div>
+                                {nationality.trim().toUpperCase() === "US" && (
+                                    <div>
+                                        <label className={labelCls}>SSN (US Citizens)</label>
+                                        <input className={getInputCls()} value={ssn} onChange={(e) => setSsn(e.target.value)} placeholder="9 digits" maxLength={11} />
+                                    </div>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs pt-1">
