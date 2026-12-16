@@ -163,7 +163,7 @@ export function FvBankApplicationFormModal({
     const [countryOfIssuance, setCountryOfIssuance] = useState(organization.country || "NG");
     const [taxId, setTaxId] = useState("");
     const [role, setRole] = useState("ceo");
-    const [accessType, setAccessType] = useState("PowerUser");
+    const [accessType, setAccessType] = useState("NoGroup");
     const [ownershipPercentage, setOwnershipPercentage] = useState("100");
     const [isShareHolder, setIsShareHolder] = useState(true);
     const [isAuthorizedUser, setIsAuthorizedUser] = useState(true);
@@ -931,9 +931,9 @@ export function FvBankApplicationFormModal({
                                 <div>
                                     <label className={labelCls}>Account Access Type *</label>
                                     <select className={getInputCls()} value={accessType} onChange={(e) => setAccessType(e.target.value)}>
-                                        <option value="PowerUser">Power User</option>
-                                        <option value="Approver">Approver</option>
-                                        <option value="BasicUser">Basic User</option>
+                                        <option value="NoGroup">Power User (Full Access)</option>
+                                        <option value="StdApprover">Approver</option>
+                                        <option value="StdBasic">Basic User</option>
                                         <option value="StdViewer">Viewer</option>
                                     </select>
                                 </div>
