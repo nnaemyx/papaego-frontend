@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import {
     X, Building2, MapPin, Users, Activity, BarChart3,
-    Loader2, CheckCircle2, Plus, Trash2
+    Loader2, CheckCircle2, Plus, Trash2, AlertCircle
 } from "lucide-react";
 import { complianceApi } from "@/lib/api/compliance-kyc-kyb";
 import { toast } from "sonner";
@@ -100,6 +100,8 @@ export function FvBankApplicationFormModal({
 }: FvBankApplicationFormModalProps) {
     const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
     const [submitting, setSubmitting] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
 
     // Step 1: Business Identity
     const [confirmNotFintechMsb, setConfirmNotFintechMsb] = useState(true);
@@ -145,7 +147,7 @@ export function FvBankApplicationFormModal({
     const [mailPostal, setMailPostal] = useState("");
     const [mailCountry, setMailCountry] = useState(organization.country || "US");
 
-    // Step 3: People & Ownership (Primary Contact + Additional People + Related Entities)
+    // Step 3: People & Ownership
     const [firstName, setFirstName] = useState(user?.firstName || "");
     const [middleName, setMiddleName] = useState("");
     const [lastName, setLastName] = useState(user?.lastName || "");
@@ -198,6 +200,8 @@ export function FvBankApplicationFormModal({
 
     useEffect(() => {
         if (!isOpen) return;
+        setErrors({});
+        setSubmitError(null);
         if (user?.firstName && !firstName) setFirstName(user.firstName);
         if (user?.lastName && !lastName) setLastName(user.lastName);
         if (user?.email && !email) setEmail(user.email);
@@ -215,52 +219,126 @@ export function FvBankApplicationFormModal({
 
     if (!isOpen) return null;
 
+    const clearError = (key: string) => {
+        setSubmitError(null);
+        setErrors((prev) => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+    };
+
+    const setFieldError = (key: string, msg: string | null) => {
+        setErrors((prev) => {
+            if (!msg) {
+                if (!prev[key]) return prev;
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            }
+            return { ...prev, [key]: msg };
+        });
+    };
+
+    const collectStepErrors = (targetStep: 1 | 2 | 3 | 4 | 5): Record<string, string> => {
+        const e: Record<string, string> = {};
+        if (targetStep === 1) {
+            if (!confirmNotFintechMsb) e.confirmNotFintechMsb = "You must confirm your business is not a Fintech or MSB.";
+            if (!businessName.trim()) e.businessName = "Business legal name is required.";
+            if (!countryOfRegistration.trim() || countryOfRegistration.trim().length < 2) e.countryOfRegistration = "Enter a valid country code or name.";
+            if (!businessRegistrationNumber.trim()) e.businessRegistrationNumber = "Business registration number is required.";
+            if (!formationDate) e.formationDate = "Registration date is required.";
+            if (!businessTaxId.trim()) e.businessTaxId = "Business Tax ID / EIN is required.";
+            if (!countriesOfOperations.trim()) e.countriesOfOperations = "Enter at least one country of operation.";
+            if (hasWebsite && !websiteUrl.trim()) e.websiteUrl = "Enter your company website URL.";
+            if (bizSourceOfFunds.length === 0) e.bizSourceOfFunds = "Select at least one source of funds.";
+            if (bizSourceOfWealth.length === 0) e.bizSourceOfWealth = "Select at least one source of wealth.";
+        } else if (targetStep === 2) {
+            if (!mobileCountryCode.trim() || !/^\d+$/.test(mobileCountryCode.trim())) e.mobileCountryCode = "Numeric country code is required.";
+            if (mobilePhone.replace(/\D/g, "").length < 7) e.mobilePhone = "Enter a valid mobile phone number (at least 7 digits).";
+            if (!bizStreet.trim()) e.bizStreet = "Street address is required.";
+            if (!bizCity.trim()) e.bizCity = "City is required.";
+            if (!bizState.trim()) e.bizState = "State / Province is required.";
+            if (!bizPostalCode.trim()) e.bizPostalCode = "Postal code is required.";
+            if (!bizCountry.trim()) e.bizCountry = "Country is required.";
+            if (!regSameAsPrincipal) {
+                if (!regStreet.trim()) e.regStreet = "Registered street is required.";
+                if (!regCity.trim()) e.regCity = "Registered city is required.";
+                if (!regState.trim()) e.regState = "Registered state is required.";
+                if (!regPostal.trim()) e.regPostal = "Registered postal code is required.";
+                if (!regCountry.trim()) e.regCountry = "Registered country is required.";
+            }
+            if (!mailSameAsPrincipal) {
+                if (!mailStreet.trim()) e.mailStreet = "Mailing street is required.";
+                if (!mailCity.trim()) e.mailCity = "Mailing city is required.";
+                if (!mailState.trim()) e.mailState = "Mailing state is required.";
+                if (!mailPostal.trim()) e.mailPostal = "Mailing postal code is required.";
+                if (!mailCountry.trim()) e.mailCountry = "Mailing country is required.";
+            }
+        } else if (targetStep === 3) {
+            if (!firstName.trim()) e.firstName = "First name is required.";
+            if (!lastName.trim()) e.lastName = "Last name is required.";
+            if (!username.trim() || username.trim().length < 3) e.username = "Username must be at least 3 characters.";
+            if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = "Enter a valid email address.";
+            if (indMobilePhone.replace(/\D/g, "").length < 7) e.indMobilePhone = "Enter a valid mobile phone (at least 7 digits).";
+            if (!dateOfBirth) e.dateOfBirth = "Date of birth is required.";
+            if (!motherMaidenName.trim()) e.motherMaidenName = "Mother's maiden name is required.";
+            if (!nationality.trim()) e.nationality = "Nationality is required.";
+            if (!countryOfBirth.trim()) e.countryOfBirth = "Country of birth is required.";
+            if (indSourceOfWealth.length === 0) e.indSourceOfWealth = "Select at least one source of wealth.";
+            if (!indBuildingNumber.trim()) e.indBuildingNumber = "Building / Apt is required.";
+            if (!indStreet.trim()) e.indStreet = "Residential street is required.";
+            if (!indCity.trim()) e.indCity = "City is required.";
+            if (!indState.trim()) e.indState = "State is required.";
+            if (!indPostalCode.trim()) e.indPostalCode = "Postal code is required.";
+            if (!indCountry.trim()) e.indCountry = "Country is required.";
+        } else if (targetStep === 4) {
+            if (!primaryBusinessActivities.trim()) e.primaryBusinessActivities = "Describe your primary business activities.";
+            if (!customerDescription.trim()) e.customerDescription = "Describe who your customers are.";
+            if (illegalImmoralDisclosure.length === 0) e.illegalImmoralDisclosure = "Select at least one option (or None of the Above).";
+            if (depositLocations.length === 0) e.depositLocations = "Select at least one deposit location.";
+            if (paymentLocations.length === 0) e.paymentLocations = "Select at least one payment location.";
+        } else if (targetStep === 5) {
+            if (!agreed) e.agreed = "You must accept the Terms & Conditions and Declaration.";
+            if (!signature.trim()) e.signature = "Enter your full name as an electronic signature.";
+        }
+        return e;
+    };
+
     const validateAndNext = () => {
-        if (step === 1) {
-            if (!confirmNotFintechMsb) {
-                toast.error("Please confirm your business is not a Fintech or Money Service Business.");
-                return;
-            }
-            if (!businessName.trim() || !countryOfRegistration.trim()) {
-                toast.error("Business Legal Name and Country of Registration are required.");
-                return;
-            }
-            if (hasWebsite && !websiteUrl.trim()) {
-                toast.error("Please enter your company website URL.");
-                return;
-            }
-        } else if (step === 2) {
-            if (!mobilePhone.trim() || !bizStreet.trim() || !bizCity.trim() || !bizState.trim() || !bizPostalCode.trim()) {
-                toast.error("Please complete Mobile Phone and Principal Place of Business address.");
-                return;
-            }
-        } else if (step === 3) {
-            if (!firstName.trim() || !lastName.trim() || !username.trim() || !email.trim() || !dateOfBirth || !indMobilePhone.trim()) {
-                toast.error("Please fill in First Name, Last Name, Username, Email, Date of Birth, and Mobile Phone.");
-                return;
-            }
-            if (!indBuildingNumber.trim() || !indStreet.trim() || !indCity.trim() || !indState.trim() || !indPostalCode.trim() || !indCountry.trim()) {
-                toast.error("Please complete the Primary Contact residential address.");
-                return;
-            }
-        } else if (step === 4) {
-            if (!primaryBusinessActivities.trim() || !customerDescription.trim()) {
-                toast.error("Please describe both your primary business activities and who your customers are.");
-                return;
-            }
-            if (depositLocations.length === 0 || paymentLocations.length === 0) {
-                toast.error("Select at least one Deposit Location and one Payment Location.");
-                return;
-            }
+        const stepErrors = collectStepErrors(step);
+        if (Object.keys(stepErrors).length > 0) {
+            setErrors((prev) => ({ ...prev, ...stepErrors }));
+            return;
         }
         setStep((s) => Math.min(5, s + 1) as 1 | 2 | 3 | 4 | 5);
     };
 
+    const handleStepClick = (targetNum: 1 | 2 | 3 | 4 | 5) => {
+        if (targetNum <= step) {
+            setStep(targetNum);
+            return;
+        }
+        const stepErrors = collectStepErrors(step);
+        if (Object.keys(stepErrors).length > 0) {
+            setErrors((prev) => ({ ...prev, ...stepErrors }));
+            return;
+        }
+        setStep(targetNum);
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!agreed || !signature.trim()) {
-            toast.error("Please accept the declaration and enter your electronic signature.");
-            return;
+        setSubmitError(null);
+
+        for (const s of [1, 2, 3, 4, 5] as const) {
+            const stepErrors = collectStepErrors(s);
+            if (Object.keys(stepErrors).length > 0) {
+                setErrors((prev) => ({ ...prev, ...stepErrors }));
+                setStep(s);
+                return;
+            }
         }
 
         setSubmitting(true);
@@ -367,14 +445,23 @@ export function FvBankApplicationFormModal({
             onSuccess();
             onClose();
         } catch (err: any) {
-            toast.error(err?.response?.data?.error || err?.message || "Failed to submit application details.");
+            const msg = err?.response?.data?.error || err?.message || "Failed to submit application details.";
+            setSubmitError(msg);
+            toast.error(msg);
         } finally {
             setSubmitting(false);
         }
     };
 
-    const inputCls = "w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none";
+    const getInputCls = (field?: string) =>
+        `w-full px-3 py-2 border rounded-lg text-sm outline-none transition-colors ${
+            field && errors[field]
+                ? "border-red-500 bg-red-50/30 focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
+                : "border-gray-200 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+        }`;
     const labelCls = "block text-xs font-medium text-gray-600 mb-1";
+    const renderError = (field: string) =>
+        errors[field] ? <p className="text-[11px] text-red-600 mt-1">{errors[field]}</p> : null;
 
     const stepsMeta = [
         { num: 1, label: "Identity", icon: Building2 },
@@ -405,7 +492,7 @@ export function FvBankApplicationFormModal({
                         <button
                             key={num}
                             type="button"
-                            onClick={() => setStep(num)}
+                            onClick={() => handleStepClick(num)}
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors ${
                                 step === num
                                     ? "bg-amber-600 text-white"
@@ -420,32 +507,48 @@ export function FvBankApplicationFormModal({
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+                    {submitError && (
+                        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                            <span>{submitError}</span>
+                        </div>
+                    )}
+
                     {step === 1 && (
                         <div className="space-y-4">
-                            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                                <input
-                                    type="checkbox"
-                                    checked={confirmNotFintechMsb}
-                                    onChange={(e) => setConfirmNotFintechMsb(e.target.checked)}
-                                    className="mt-0.5 rounded"
-                                />
-                                <span>
-                                    <strong>Confirm you are not a Fintech or Money Service Business (MSB) company *</strong> — Managed accounts are available to non-financial commercial businesses.
-                                </span>
-                            </label>
+                            <div>
+                                <label className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs ${errors.confirmNotFintechMsb ? "bg-red-50 border-red-400 text-red-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
+                                    <input
+                                        type="checkbox"
+                                        checked={confirmNotFintechMsb}
+                                        onChange={(e) => { setConfirmNotFintechMsb(e.target.checked); clearError("confirmNotFintechMsb"); }}
+                                        className="mt-0.5 rounded"
+                                    />
+                                    <span>
+                                        <strong>Confirm you are not a Fintech or Money Service Business (MSB) company *</strong> — Managed accounts are available to non-financial commercial businesses.
+                                    </span>
+                                </label>
+                                {renderError("confirmNotFintechMsb")}
+                            </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className={labelCls}>Business Legal Name *</label>
-                                    <input className={inputCls} value={businessName} onChange={(e) => setBusinessName(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("businessName")}
+                                        value={businessName}
+                                        onChange={(e) => { setBusinessName(e.target.value); clearError("businessName"); }}
+                                        onBlur={() => setFieldError("businessName", businessName.trim() ? null : "Business legal name is required.")}
+                                    />
+                                    {renderError("businessName")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Doing Business As (DBA)</label>
-                                    <input className={inputCls} value={doingBusinessAs} onChange={(e) => setDoingBusinessAs(e.target.value)} />
+                                    <input className={getInputCls()} value={doingBusinessAs} onChange={(e) => setDoingBusinessAs(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Entity Type *</label>
-                                    <select className={inputCls} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
+                                    <select className={getInputCls()} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
                                         <option value="Limited_Liability_Company">Limited Liability Company (LLC)</option>
                                         <option value="Corporation">Corporation (C-Corp)</option>
                                         <option value="S_Corporation">S Corporation (S-Corp)</option>
@@ -459,40 +562,73 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Industry / NAICS *</label>
-                                    <select className={inputCls} value={industryType} onChange={(e) => setIndustryType(e.target.value)}>
+                                    <select className={getInputCls()} value={industryType} onChange={(e) => setIndustryType(e.target.value)}>
                                         <option value="wholesale">Wholesale Trade</option>
                                         <option value="retail">Retail Trade</option>
                                         <option value="manufacturing">Manufacturing</option>
                                         <option value="information">Information / Technology</option>
                                         <option value="professional">Professional / Technical Services</option>
-                                        <option value="transportation">Transportation & Warehousing</option>
-                                        <option value="agriculture">Agriculture & Commodities</option>
+                                        <option value="transportation">Transportation &amp; Warehousing</option>
+                                        <option value="agriculture">Agriculture &amp; Commodities</option>
                                         <option value="construction">Construction</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label className={labelCls}>Country of Business Registration (ISO2) *</label>
-                                    <input className={inputCls} value={countryOfRegistration} onChange={(e) => setCountryOfRegistration(e.target.value)} placeholder="US, NG, GB, CA..." />
+                                    <input
+                                        className={getInputCls("countryOfRegistration")}
+                                        value={countryOfRegistration}
+                                        onChange={(e) => { setCountryOfRegistration(e.target.value); clearError("countryOfRegistration"); }}
+                                        onBlur={() => setFieldError("countryOfRegistration", countryOfRegistration.trim().length >= 2 ? null : "Enter a valid country code or name.")}
+                                        placeholder="US, NG, GB, CA..."
+                                    />
+                                    {renderError("countryOfRegistration")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Registration State / Province</label>
-                                    <input className={inputCls} value={registrationState} onChange={(e) => setRegistrationState(e.target.value)} placeholder="DE, NY, Lagos..." />
+                                    <input className={getInputCls()} value={registrationState} onChange={(e) => setRegistrationState(e.target.value)} placeholder="DE, NY, Lagos..." />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Business Registration Number *</label>
-                                    <input className={inputCls} value={businessRegistrationNumber} onChange={(e) => setBusinessRegistrationNumber(e.target.value)} />
+                                    <input
+                                        className={getInputCls("businessRegistrationNumber")}
+                                        value={businessRegistrationNumber}
+                                        onChange={(e) => { setBusinessRegistrationNumber(e.target.value); clearError("businessRegistrationNumber"); }}
+                                        onBlur={() => setFieldError("businessRegistrationNumber", businessRegistrationNumber.trim() ? null : "Business registration number is required.")}
+                                    />
+                                    {renderError("businessRegistrationNumber")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Business Registration Date *</label>
-                                    <input type="date" className={inputCls} value={formationDate} onChange={(e) => setFormationDate(e.target.value)} />
+                                    <input
+                                        type="date"
+                                        className={getInputCls("formationDate")}
+                                        value={formationDate}
+                                        onChange={(e) => { setFormationDate(e.target.value); clearError("formationDate"); }}
+                                        onBlur={() => setFieldError("formationDate", formationDate ? null : "Registration date is required.")}
+                                    />
+                                    {renderError("formationDate")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Business Tax ID / EIN *</label>
-                                    <input className={inputCls} value={businessTaxId} onChange={(e) => setBusinessTaxId(e.target.value)} />
+                                    <input
+                                        className={getInputCls("businessTaxId")}
+                                        value={businessTaxId}
+                                        onChange={(e) => { setBusinessTaxId(e.target.value); clearError("businessTaxId"); }}
+                                        onBlur={() => setFieldError("businessTaxId", businessTaxId.trim() ? null : "Business Tax ID / EIN is required.")}
+                                    />
+                                    {renderError("businessTaxId")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Country(ies) of Operations (comma-separated ISO2) *</label>
-                                    <input className={inputCls} value={countriesOfOperations} onChange={(e) => setCountriesOfOperations(e.target.value)} placeholder="US, NG, GB" />
+                                    <input
+                                        className={getInputCls("countriesOfOperations")}
+                                        value={countriesOfOperations}
+                                        onChange={(e) => { setCountriesOfOperations(e.target.value); clearError("countriesOfOperations"); }}
+                                        onBlur={() => setFieldError("countriesOfOperations", countriesOfOperations.trim() ? null : "Enter at least one country of operation.")}
+                                        placeholder="US, NG, GB"
+                                    />
+                                    {renderError("countriesOfOperations")}
                                 </div>
                             </div>
 
@@ -504,40 +640,49 @@ export function FvBankApplicationFormModal({
                                         <label className="flex items-center gap-1.5"><input type="radio" checked={!inOperation} onChange={() => setInOperation(false)} /> No</label>
                                     </div>
                                 </div>
-                                <div className="p-3 border border-gray-200 rounded-xl space-y-2">
+                                <div className={`p-3 border rounded-xl space-y-2 ${errors.websiteUrl ? "border-red-400" : "border-gray-200"}`}>
                                     <div className="text-xs font-semibold text-gray-700">Does the company have a website? *</div>
                                     <div className="flex items-center gap-4 text-xs">
                                         <label className="flex items-center gap-1.5"><input type="radio" checked={hasWebsite} onChange={() => setHasWebsite(true)} /> Yes</label>
-                                        <label className="flex items-center gap-1.5"><input type="radio" checked={!hasWebsite} onChange={() => setHasWebsite(false)} /> No</label>
+                                        <label className="flex items-center gap-1.5"><input type="radio" checked={!hasWebsite} onChange={() => { setHasWebsite(false); clearError("websiteUrl"); }} /> No</label>
                                         {hasWebsite && (
-                                            <input className="flex-1 px-2.5 py-1 border border-gray-200 rounded text-xs" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://company.com" />
+                                            <input
+                                                className={`flex-1 px-2.5 py-1 border rounded text-xs ${errors.websiteUrl ? "border-red-500" : "border-gray-200"}`}
+                                                value={websiteUrl}
+                                                onChange={(e) => { setWebsiteUrl(e.target.value); clearError("websiteUrl"); }}
+                                                onBlur={() => setFieldError("websiteUrl", !hasWebsite || websiteUrl.trim() ? null : "Enter your company website URL.")}
+                                                placeholder="https://company.com"
+                                            />
                                         )}
                                     </div>
+                                    {renderError("websiteUrl")}
                                 </div>
                             </div>
 
                             <div className="space-y-2">
                                 <label className={labelCls}>Source of Funds *</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs p-2 rounded-xl border ${errors.bizSourceOfFunds ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {SOURCE_OF_FUNDS_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-2 p-2 rounded border border-gray-200 cursor-pointer hover:bg-gray-50">
-                                            <input type="checkbox" checked={bizSourceOfFunds.includes(opt.value)} onChange={() => setBizSourceOfFunds((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={bizSourceOfFunds.includes(opt.value)} onChange={() => { setBizSourceOfFunds((prev) => toggleArrayItem(prev, opt.value)); clearError("bizSourceOfFunds"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("bizSourceOfFunds")}
                             </div>
 
                             <div className="space-y-2">
                                 <label className={labelCls}>Business Source of Wealth *</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs p-2 rounded-xl border ${errors.bizSourceOfWealth ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {SOURCE_OF_WEALTH_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-2 p-2 rounded border border-gray-200 cursor-pointer hover:bg-gray-50">
-                                            <input type="checkbox" checked={bizSourceOfWealth.includes(opt.value)} onChange={() => setBizSourceOfWealth((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={bizSourceOfWealth.includes(opt.value)} onChange={() => { setBizSourceOfWealth((prev) => toggleArrayItem(prev, opt.value)); clearError("bizSourceOfWealth"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("bizSourceOfWealth")}
                             </div>
 
                             <div className="p-3 border border-gray-200 rounded-xl flex items-center justify-between gap-4 text-xs">
@@ -556,15 +701,28 @@ export function FvBankApplicationFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label className={labelCls}>Country Code *</label>
-                                    <input className={inputCls} value={mobileCountryCode} onChange={(e) => setMobileCountryCode(e.target.value)} placeholder="1 or 234" />
+                                    <input
+                                        className={getInputCls("mobileCountryCode")}
+                                        value={mobileCountryCode}
+                                        onChange={(e) => { setMobileCountryCode(e.target.value); clearError("mobileCountryCode"); }}
+                                        onBlur={() => setFieldError("mobileCountryCode", /^\d+$/.test(mobileCountryCode.trim()) ? null : "Numeric country code is required.")}
+                                        placeholder="1 or 234"
+                                    />
+                                    {renderError("mobileCountryCode")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Mobile Phone *</label>
-                                    <input className={inputCls} value={mobilePhone} onChange={(e) => setMobilePhone(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("mobilePhone")}
+                                        value={mobilePhone}
+                                        onChange={(e) => { setMobilePhone(e.target.value); clearError("mobilePhone"); }}
+                                        onBlur={() => setFieldError("mobilePhone", mobilePhone.replace(/\D/g, "").length >= 7 ? null : "Enter a valid mobile phone number.")}
+                                    />
+                                    {renderError("mobilePhone")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Landline (optional)</label>
-                                    <input className={inputCls} value={landlinePhone} onChange={(e) => setLandlinePhone(e.target.value)} />
+                                    <input className={getInputCls()} value={landlinePhone} onChange={(e) => setLandlinePhone(e.target.value)} />
                                 </div>
                             </div>
 
@@ -572,27 +730,57 @@ export function FvBankApplicationFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label className={labelCls}>Building / Unit</label>
-                                    <input className={inputCls} value={bizBuildingNumber} onChange={(e) => setBizBuildingNumber(e.target.value)} placeholder="100" />
+                                    <input className={getInputCls()} value={bizBuildingNumber} onChange={(e) => setBizBuildingNumber(e.target.value)} placeholder="100" />
                                 </div>
                                 <div className="sm:col-span-2">
                                     <label className={labelCls}>Street *</label>
-                                    <input className={inputCls} value={bizStreet} onChange={(e) => setBizStreet(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("bizStreet")}
+                                        value={bizStreet}
+                                        onChange={(e) => { setBizStreet(e.target.value); clearError("bizStreet"); }}
+                                        onBlur={() => setFieldError("bizStreet", bizStreet.trim() ? null : "Street address is required.")}
+                                    />
+                                    {renderError("bizStreet")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>City *</label>
-                                    <input className={inputCls} value={bizCity} onChange={(e) => setBizCity(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("bizCity")}
+                                        value={bizCity}
+                                        onChange={(e) => { setBizCity(e.target.value); clearError("bizCity"); }}
+                                        onBlur={() => setFieldError("bizCity", bizCity.trim() ? null : "City is required.")}
+                                    />
+                                    {renderError("bizCity")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>State / Province *</label>
-                                    <input className={inputCls} value={bizState} onChange={(e) => setBizState(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("bizState")}
+                                        value={bizState}
+                                        onChange={(e) => { setBizState(e.target.value); clearError("bizState"); }}
+                                        onBlur={() => setFieldError("bizState", bizState.trim() ? null : "State / Province is required.")}
+                                    />
+                                    {renderError("bizState")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Postal Code *</label>
-                                    <input className={inputCls} value={bizPostalCode} onChange={(e) => setBizPostalCode(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("bizPostalCode")}
+                                        value={bizPostalCode}
+                                        onChange={(e) => { setBizPostalCode(e.target.value); clearError("bizPostalCode"); }}
+                                        onBlur={() => setFieldError("bizPostalCode", bizPostalCode.trim() ? null : "Postal code is required.")}
+                                    />
+                                    {renderError("bizPostalCode")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Country (ISO2) *</label>
-                                    <input className={inputCls} value={bizCountry} onChange={(e) => setBizCountry(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("bizCountry")}
+                                        value={bizCountry}
+                                        onChange={(e) => { setBizCountry(e.target.value); clearError("bizCountry"); }}
+                                        onBlur={() => setFieldError("bizCountry", bizCountry.trim() ? null : "Country is required.")}
+                                    />
+                                    {renderError("bizCountry")}
                                 </div>
                             </div>
 
@@ -603,12 +791,27 @@ export function FvBankApplicationFormModal({
                                 </label>
                                 {!regSameAsPrincipal && (
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
-                                        <input className={inputCls} placeholder="Building" value={regBuilding} onChange={(e) => setRegBuilding(e.target.value)} />
-                                        <input className={`${inputCls} sm:col-span-2`} placeholder="Street" value={regStreet} onChange={(e) => setRegStreet(e.target.value)} />
-                                        <input className={inputCls} placeholder="City" value={regCity} onChange={(e) => setRegCity(e.target.value)} />
-                                        <input className={inputCls} placeholder="State" value={regState} onChange={(e) => setRegState(e.target.value)} />
-                                        <input className={inputCls} placeholder="Postal Code" value={regPostal} onChange={(e) => setRegPostal(e.target.value)} />
-                                        <input className={inputCls} placeholder="Country (ISO2)" value={regCountry} onChange={(e) => setRegCountry(e.target.value)} />
+                                        <input className={getInputCls()} placeholder="Building" value={regBuilding} onChange={(e) => setRegBuilding(e.target.value)} />
+                                        <div className="sm:col-span-2">
+                                            <input className={getInputCls("regStreet")} placeholder="Street *" value={regStreet} onChange={(e) => { setRegStreet(e.target.value); clearError("regStreet"); }} />
+                                            {renderError("regStreet")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("regCity")} placeholder="City *" value={regCity} onChange={(e) => { setRegCity(e.target.value); clearError("regCity"); }} />
+                                            {renderError("regCity")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("regState")} placeholder="State *" value={regState} onChange={(e) => { setRegState(e.target.value); clearError("regState"); }} />
+                                            {renderError("regState")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("regPostal")} placeholder="Postal Code *" value={regPostal} onChange={(e) => { setRegPostal(e.target.value); clearError("regPostal"); }} />
+                                            {renderError("regPostal")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("regCountry")} placeholder="Country (ISO2) *" value={regCountry} onChange={(e) => { setRegCountry(e.target.value); clearError("regCountry"); }} />
+                                            {renderError("regCountry")}
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -620,12 +823,27 @@ export function FvBankApplicationFormModal({
                                 </label>
                                 {!mailSameAsPrincipal && (
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
-                                        <input className={inputCls} placeholder="Building" value={mailBuilding} onChange={(e) => setMailBuilding(e.target.value)} />
-                                        <input className={`${inputCls} sm:col-span-2`} placeholder="Street" value={mailStreet} onChange={(e) => setMailStreet(e.target.value)} />
-                                        <input className={inputCls} placeholder="City" value={mailCity} onChange={(e) => setMailCity(e.target.value)} />
-                                        <input className={inputCls} placeholder="State" value={mailState} onChange={(e) => setMailState(e.target.value)} />
-                                        <input className={inputCls} placeholder="Postal Code" value={mailPostal} onChange={(e) => setMailPostal(e.target.value)} />
-                                        <input className={inputCls} placeholder="Country (ISO2)" value={mailCountry} onChange={(e) => setMailCountry(e.target.value)} />
+                                        <input className={getInputCls()} placeholder="Building" value={mailBuilding} onChange={(e) => setMailBuilding(e.target.value)} />
+                                        <div className="sm:col-span-2">
+                                            <input className={getInputCls("mailStreet")} placeholder="Street *" value={mailStreet} onChange={(e) => { setMailStreet(e.target.value); clearError("mailStreet"); }} />
+                                            {renderError("mailStreet")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("mailCity")} placeholder="City *" value={mailCity} onChange={(e) => { setMailCity(e.target.value); clearError("mailCity"); }} />
+                                            {renderError("mailCity")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("mailState")} placeholder="State *" value={mailState} onChange={(e) => { setMailState(e.target.value); clearError("mailState"); }} />
+                                            {renderError("mailState")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("mailPostal")} placeholder="Postal Code *" value={mailPostal} onChange={(e) => { setMailPostal(e.target.value); clearError("mailPostal"); }} />
+                                            {renderError("mailPostal")}
+                                        </div>
+                                        <div>
+                                            <input className={getInputCls("mailCountry")} placeholder="Country (ISO2) *" value={mailCountry} onChange={(e) => { setMailCountry(e.target.value); clearError("mailCountry"); }} />
+                                            {renderError("mailCountry")}
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -638,35 +856,41 @@ export function FvBankApplicationFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label className={labelCls}>First Name *</label>
-                                    <input className={inputCls} value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+                                    <input className={getInputCls("firstName")} value={firstName} onChange={(e) => { setFirstName(e.target.value); clearError("firstName"); }} onBlur={() => setFieldError("firstName", firstName.trim() ? null : "First name is required.")} />
+                                    {renderError("firstName")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Middle Name</label>
-                                    <input className={inputCls} value={middleName} onChange={(e) => setMiddleName(e.target.value)} />
+                                    <input className={getInputCls()} value={middleName} onChange={(e) => setMiddleName(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Last Name *</label>
-                                    <input className={inputCls} value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+                                    <input className={getInputCls("lastName")} value={lastName} onChange={(e) => { setLastName(e.target.value); clearError("lastName"); }} onBlur={() => setFieldError("lastName", lastName.trim() ? null : "Last name is required.")} />
+                                    {renderError("lastName")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Username *</label>
-                                    <input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} required />
+                                    <input className={getInputCls("username")} value={username} onChange={(e) => { setUsername(e.target.value); clearError("username"); }} onBlur={() => setFieldError("username", username.trim().length >= 3 ? null : "Username must be at least 3 characters.")} />
+                                    {renderError("username")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Email *</label>
-                                    <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} required />
+                                    <input type="email" className={getInputCls("email")} value={email} onChange={(e) => { setEmail(e.target.value); clearError("email"); }} onBlur={() => setFieldError("email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? null : "Enter a valid email address.")} />
+                                    {renderError("email")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Mobile Phone *</label>
-                                    <input className={inputCls} value={indMobilePhone} onChange={(e) => setIndMobilePhone(e.target.value)} required />
+                                    <input className={getInputCls("indMobilePhone")} value={indMobilePhone} onChange={(e) => { setIndMobilePhone(e.target.value); clearError("indMobilePhone"); }} onBlur={() => setFieldError("indMobilePhone", indMobilePhone.replace(/\D/g, "").length >= 7 ? null : "Enter a valid mobile phone number.")} />
+                                    {renderError("indMobilePhone")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Date of Birth *</label>
-                                    <input type="date" className={inputCls} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
+                                    <input type="date" className={getInputCls("dateOfBirth")} value={dateOfBirth} onChange={(e) => { setDateOfBirth(e.target.value); clearError("dateOfBirth"); }} onBlur={() => setFieldError("dateOfBirth", dateOfBirth ? null : "Date of birth is required.")} />
+                                    {renderError("dateOfBirth")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Gender *</label>
-                                    <select className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as any)}>
+                                    <select className={getInputCls()} value={gender} onChange={(e) => setGender(e.target.value as any)}>
                                         <option value="male">Male</option>
                                         <option value="female">Female</option>
                                         <option value="Gender_X">Other</option>
@@ -674,27 +898,30 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Mother&apos;s Maiden Name *</label>
-                                    <input className={inputCls} value={motherMaidenName} onChange={(e) => setMotherMaidenName(e.target.value)} placeholder="Required for KYC" />
+                                    <input className={getInputCls("motherMaidenName")} value={motherMaidenName} onChange={(e) => { setMotherMaidenName(e.target.value); clearError("motherMaidenName"); }} onBlur={() => setFieldError("motherMaidenName", motherMaidenName.trim() ? null : "Mother's maiden name is required.")} placeholder="Required for KYC" />
+                                    {renderError("motherMaidenName")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Nationality (ISO2) *</label>
-                                    <input className={inputCls} value={nationality} onChange={(e) => setNationality(e.target.value)} />
+                                    <input className={getInputCls("nationality")} value={nationality} onChange={(e) => { setNationality(e.target.value); clearError("nationality"); }} onBlur={() => setFieldError("nationality", nationality.trim() ? null : "Nationality is required.")} />
+                                    {renderError("nationality")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Country of Birth (ISO2) *</label>
-                                    <input className={inputCls} value={countryOfBirth} onChange={(e) => setCountryOfBirth(e.target.value)} />
+                                    <input className={getInputCls("countryOfBirth")} value={countryOfBirth} onChange={(e) => { setCountryOfBirth(e.target.value); clearError("countryOfBirth"); }} onBlur={() => setFieldError("countryOfBirth", countryOfBirth.trim() ? null : "Country of birth is required.")} />
+                                    {renderError("countryOfBirth")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Passport / ID Number</label>
-                                    <input className={inputCls} value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} />
+                                    <input className={getInputCls()} value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Country of Issuance (ISO2)</label>
-                                    <input className={inputCls} value={countryOfIssuance} onChange={(e) => setCountryOfIssuance(e.target.value)} />
+                                    <input className={getInputCls()} value={countryOfIssuance} onChange={(e) => setCountryOfIssuance(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Role *</label>
-                                    <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value)}>
+                                    <select className={getInputCls()} value={role} onChange={(e) => setRole(e.target.value)}>
                                         <option value="ceo">CEO</option>
                                         <option value="director">Director</option>
                                         <option value="owner">Owner / UBO</option>
@@ -703,7 +930,7 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Account Access Type *</label>
-                                    <select className={inputCls} value={accessType} onChange={(e) => setAccessType(e.target.value)}>
+                                    <select className={getInputCls()} value={accessType} onChange={(e) => setAccessType(e.target.value)}>
                                         <option value="PowerUser">Power User</option>
                                         <option value="Approver">Approver</option>
                                         <option value="BasicUser">Basic User</option>
@@ -712,11 +939,11 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Ownership %</label>
-                                    <input type="number" min="0" max="100" className={inputCls} value={ownershipPercentage} onChange={(e) => setOwnershipPercentage(e.target.value)} />
+                                    <input type="number" min="0" max="100" className={getInputCls()} value={ownershipPercentage} onChange={(e) => setOwnershipPercentage(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Personal Tax ID / SSN</label>
-                                    <input className={inputCls} value={taxId} onChange={(e) => setTaxId(e.target.value)} />
+                                    <input className={getInputCls()} value={taxId} onChange={(e) => setTaxId(e.target.value)} />
                                 </div>
                             </div>
 
@@ -731,24 +958,43 @@ export function FvBankApplicationFormModal({
 
                             <div className="space-y-1.5">
                                 <label className={labelCls}>Primary Contact Source(s) of Wealth *</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs p-2 rounded-xl border ${errors.indSourceOfWealth ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {SOURCE_OF_WEALTH_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-2 p-2 rounded border border-gray-200 cursor-pointer">
-                                            <input type="checkbox" checked={indSourceOfWealth.includes(opt.value)} onChange={() => setIndSourceOfWealth((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={indSourceOfWealth.includes(opt.value)} onChange={() => { setIndSourceOfWealth((prev) => toggleArrayItem(prev, opt.value)); clearError("indSourceOfWealth"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("indSourceOfWealth")}
                             </div>
 
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 pt-2">Residential Address *</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <input className={inputCls} placeholder="Building / Apt *" value={indBuildingNumber} onChange={(e) => setIndBuildingNumber(e.target.value)} />
-                                <input className={`${inputCls} sm:col-span-2`} placeholder="Street Address *" value={indStreet} onChange={(e) => setIndStreet(e.target.value)} />
-                                <input className={inputCls} placeholder="City *" value={indCity} onChange={(e) => setIndCity(e.target.value)} />
-                                <input className={inputCls} placeholder="State *" value={indState} onChange={(e) => setIndState(e.target.value)} />
-                                <input className={inputCls} placeholder="Postal Code *" value={indPostalCode} onChange={(e) => setIndPostalCode(e.target.value)} />
-                                <input className={inputCls} placeholder="Country (ISO2) *" value={indCountry} onChange={(e) => setIndCountry(e.target.value)} />
+                                <div>
+                                    <input className={getInputCls("indBuildingNumber")} placeholder="Building / Apt *" value={indBuildingNumber} onChange={(e) => { setIndBuildingNumber(e.target.value); clearError("indBuildingNumber"); }} onBlur={() => setFieldError("indBuildingNumber", indBuildingNumber.trim() ? null : "Building / Apt is required.")} />
+                                    {renderError("indBuildingNumber")}
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <input className={getInputCls("indStreet")} placeholder="Street Address *" value={indStreet} onChange={(e) => { setIndStreet(e.target.value); clearError("indStreet"); }} onBlur={() => setFieldError("indStreet", indStreet.trim() ? null : "Residential street is required.")} />
+                                    {renderError("indStreet")}
+                                </div>
+                                <div>
+                                    <input className={getInputCls("indCity")} placeholder="City *" value={indCity} onChange={(e) => { setIndCity(e.target.value); clearError("indCity"); }} onBlur={() => setFieldError("indCity", indCity.trim() ? null : "City is required.")} />
+                                    {renderError("indCity")}
+                                </div>
+                                <div>
+                                    <input className={getInputCls("indState")} placeholder="State *" value={indState} onChange={(e) => { setIndState(e.target.value); clearError("indState"); }} onBlur={() => setFieldError("indState", indState.trim() ? null : "State is required.")} />
+                                    {renderError("indState")}
+                                </div>
+                                <div>
+                                    <input className={getInputCls("indPostalCode")} placeholder="Postal Code *" value={indPostalCode} onChange={(e) => { setIndPostalCode(e.target.value); clearError("indPostalCode"); }} onBlur={() => setFieldError("indPostalCode", indPostalCode.trim() ? null : "Postal code is required.")} />
+                                    {renderError("indPostalCode")}
+                                </div>
+                                <div>
+                                    <input className={getInputCls("indCountry")} placeholder="Country (ISO2) *" value={indCountry} onChange={(e) => { setIndCountry(e.target.value); clearError("indCountry"); }} onBlur={() => setFieldError("indCountry", indCountry.trim() ? null : "Country is required.")} />
+                                    {renderError("indCountry")}
+                                </div>
                             </div>
 
                             {/* Additional Directors / Beneficial Owners */}
@@ -765,14 +1011,14 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 {additionalPeople.map((person, idx) => (
                                     <div key={idx} className="grid grid-cols-1 sm:grid-cols-6 gap-2 p-2.5 bg-gray-50 rounded-xl items-center">
-                                        <input className={`${inputCls} sm:col-span-2`} placeholder="Full Name" value={person.fullName} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, fullName: e.target.value } : item))} />
-                                        <select className={inputCls} value={person.role} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, role: e.target.value as any } : item))}>
+                                        <input className={`${getInputCls()} sm:col-span-2`} placeholder="Full Name" value={person.fullName} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, fullName: e.target.value } : item))} />
+                                        <select className={getInputCls()} value={person.role} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, role: e.target.value as any } : item))}>
                                             <option value="UBO">Beneficial Owner</option>
                                             <option value="DIRECTOR">Director</option>
                                             <option value="AUTHORIZED_SIGNATORY">Authorized User</option>
                                         </select>
-                                        <input className={inputCls} placeholder="Email" value={person.email} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, email: e.target.value } : item))} />
-                                        <input className={inputCls} placeholder="% Own" value={person.ownershipPercentage} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, ownershipPercentage: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Email" value={person.email} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, email: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="% Own" value={person.ownershipPercentage} onChange={(e) => setAdditionalPeople((prev) => prev.map((item, i) => i === idx ? { ...item, ownershipPercentage: e.target.value } : item))} />
                                         <button type="button" onClick={() => setAdditionalPeople((prev) => prev.filter((_, i) => i !== idx))} className="p-2 text-red-500 hover:bg-red-50 rounded-lg justify-self-end">
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -791,16 +1037,16 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 {hasRelatedEntity && relatedEntities.map((ent, idx) => (
                                     <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
-                                        <select className={inputCls} value={ent.relationship} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, relationship: e.target.value as any } : item))}>
+                                        <select className={getInputCls()} value={ent.relationship} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, relationship: e.target.value as any } : item))}>
                                             <option value="Subsidiary">Subsidiary</option>
                                             <option value="Affiliate">Affiliate</option>
                                             <option value="Shareholder">Corporate Shareholder</option>
                                         </select>
-                                        <input className={inputCls} placeholder="Entity Name" value={ent.name} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, name: e.target.value } : item))} />
-                                        <input className={inputCls} placeholder="Country (ISO2)" value={ent.countryOfIncorporation} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, countryOfIncorporation: e.target.value } : item))} />
-                                        <input className={inputCls} placeholder="Website" value={ent.website} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, website: e.target.value } : item))} />
-                                        <input className={inputCls} placeholder="Nature of Business" value={ent.natureOfBusiness} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, natureOfBusiness: e.target.value } : item))} />
-                                        <input className={inputCls} placeholder="Year of Inc." value={ent.yearOfIncorporation} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, yearOfIncorporation: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Entity Name" value={ent.name} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, name: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Country (ISO2)" value={ent.countryOfIncorporation} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, countryOfIncorporation: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Website" value={ent.website} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, website: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Nature of Business" value={ent.natureOfBusiness} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, natureOfBusiness: e.target.value } : item))} />
+                                        <input className={getInputCls()} placeholder="Year of Inc." value={ent.yearOfIncorporation} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, yearOfIncorporation: e.target.value } : item))} />
                                     </div>
                                 ))}
                             </div>
@@ -811,47 +1057,64 @@ export function FvBankApplicationFormModal({
                         <div className="space-y-4">
                             <div>
                                 <label className={labelCls}>Describe in detail your company&apos;s current primary business activities *</label>
-                                <textarea className={inputCls} rows={3} value={primaryBusinessActivities} onChange={(e) => setPrimaryBusinessActivities(e.target.value)} required />
+                                <textarea
+                                    className={getInputCls("primaryBusinessActivities")}
+                                    rows={3}
+                                    value={primaryBusinessActivities}
+                                    onChange={(e) => { setPrimaryBusinessActivities(e.target.value); clearError("primaryBusinessActivities"); }}
+                                    onBlur={() => setFieldError("primaryBusinessActivities", primaryBusinessActivities.trim() ? null : "Describe your primary business activities.")}
+                                />
+                                {renderError("primaryBusinessActivities")}
                             </div>
                             <div>
                                 <label className={labelCls}>Describe who your customers are *</label>
-                                <textarea className={inputCls} rows={2} value={customerDescription} onChange={(e) => setCustomerDescription(e.target.value)} required />
+                                <textarea
+                                    className={getInputCls("customerDescription")}
+                                    rows={2}
+                                    value={customerDescription}
+                                    onChange={(e) => { setCustomerDescription(e.target.value); clearError("customerDescription"); }}
+                                    onBlur={() => setFieldError("customerDescription", customerDescription.trim() ? null : "Describe who your customers are.")}
+                                />
+                                {renderError("customerDescription")}
                             </div>
 
                             <div className="space-y-1.5">
                                 <label className={labelCls}>Is your business involved in any of the following? *</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs p-2 rounded-xl border ${errors.illegalImmoralDisclosure ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {PROHIBITED_INDUSTRY_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-2 p-2 rounded border border-gray-200 cursor-pointer">
-                                            <input type="checkbox" checked={illegalImmoralDisclosure.includes(opt.value)} onChange={() => setIllegalImmoralDisclosure((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={illegalImmoralDisclosure.includes(opt.value)} onChange={() => { setIllegalImmoralDisclosure((prev) => toggleArrayItem(prev, opt.value)); clearError("illegalImmoralDisclosure"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("illegalImmoralDisclosure")}
                             </div>
 
                             <div className="space-y-1.5">
                                 <label className={labelCls}>Locations you intend on receiving deposits from *</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs p-2 rounded-xl border ${errors.depositLocations ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {REGION_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-1.5 p-1.5 rounded border border-gray-200 cursor-pointer">
-                                            <input type="checkbox" checked={depositLocations.includes(opt.value)} onChange={() => setDepositLocations((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={depositLocations.includes(opt.value)} onChange={() => { setDepositLocations((prev) => toggleArrayItem(prev, opt.value)); clearError("depositLocations"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("depositLocations")}
                             </div>
 
                             <div className="space-y-1.5">
                                 <label className={labelCls}>Locations you intend on making payments to *</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
+                                <div className={`grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs p-2 rounded-xl border ${errors.paymentLocations ? "border-red-400 bg-red-50/20" : "border-transparent"}`}>
                                     {REGION_OPTIONS.map((opt) => (
                                         <label key={opt.value} className="flex items-center gap-1.5 p-1.5 rounded border border-gray-200 cursor-pointer">
-                                            <input type="checkbox" checked={paymentLocations.includes(opt.value)} onChange={() => setPaymentLocations((prev) => toggleArrayItem(prev, opt.value))} />
+                                            <input type="checkbox" checked={paymentLocations.includes(opt.value)} onChange={() => { setPaymentLocations((prev) => toggleArrayItem(prev, opt.value)); clearError("paymentLocations"); }} />
                                             <span>{opt.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                                {renderError("paymentLocations")}
                             </div>
 
                             <div className="p-3 border border-gray-200 rounded-xl flex items-center justify-between gap-4 text-xs">
@@ -869,7 +1132,7 @@ export function FvBankApplicationFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className={labelCls}>Expected Deposit Volume Tier *</label>
-                                    <select className={inputCls} value={expectedDepositVolumeTier} onChange={(e) => setExpectedDepositVolumeTier(e.target.value)}>
+                                    <select className={getInputCls()} value={expectedDepositVolumeTier} onChange={(e) => setExpectedDepositVolumeTier(e.target.value)}>
                                         <option value="low">Low (&lt; $100k/mo)</option>
                                         <option value="medium">Medium ($100k - $1M/mo)</option>
                                         <option value="high">High (&gt; $1M/mo)</option>
@@ -877,7 +1140,7 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Expected Payment Volume Tier *</label>
-                                    <select className={inputCls} value={expectedPaymentVolumeTier} onChange={(e) => setExpectedPaymentVolumeTier(e.target.value)}>
+                                    <select className={getInputCls()} value={expectedPaymentVolumeTier} onChange={(e) => setExpectedPaymentVolumeTier(e.target.value)}>
                                         <option value="low">Low (&lt; $100k/mo)</option>
                                         <option value="medium">Medium ($100k - $1M/mo)</option>
                                         <option value="high">High (&gt; $1M/mo)</option>
@@ -885,15 +1148,15 @@ export function FvBankApplicationFormModal({
                                 </div>
                                 <div>
                                     <label className={labelCls}>Business Purpose of Account *</label>
-                                    <select className={inputCls} value={purposeOfAccount} onChange={(e) => setPurposeOfAccount(e.target.value)}>
+                                    <select className={getInputCls()} value={purposeOfAccount} onChange={(e) => setPurposeOfAccount(e.target.value)}>
                                         <option value="operational">Operational / Treasury</option>
-                                        <option value="payments">Supplier & Cross-Border Payments</option>
+                                        <option value="payments">Supplier &amp; Cross-Border Payments</option>
                                         <option value="investments">Investments</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label className={labelCls}>Annual Revenue *</label>
-                                    <select className={inputCls} value={annualRevenue} onChange={(e) => setAnnualRevenue(e.target.value)}>
+                                    <select className={getInputCls()} value={annualRevenue} onChange={(e) => setAnnualRevenue(e.target.value)}>
                                         <option value="tier1">Under $500k</option>
                                         <option value="tier2">$500k - $1M</option>
                                         <option value="tier3">$1M - $10M</option>
@@ -903,15 +1166,24 @@ export function FvBankApplicationFormModal({
                             </div>
 
                             <div className="pt-3 border-t border-gray-100 space-y-3">
-                                <label className="flex items-start gap-2 text-xs text-gray-700">
-                                    <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 rounded" />
-                                    <span>
-                                        I certify that all information provided in this Business Plus application is true, complete, and accurate, and I accept the Terms &amp; Conditions and Declaration Agreement.
-                                    </span>
-                                </label>
+                                <div>
+                                    <label className={`flex items-start gap-2 text-xs p-2.5 rounded-xl border ${errors.agreed ? "border-red-400 bg-red-50 text-red-800" : "border-transparent text-gray-700"}`}>
+                                        <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); clearError("agreed"); }} className="mt-0.5 rounded" />
+                                        <span>
+                                            I certify that all information provided in this Business Plus application is true, complete, and accurate, and I accept the Terms &amp; Conditions and Declaration Agreement.
+                                        </span>
+                                    </label>
+                                    {renderError("agreed")}
+                                </div>
                                 <div>
                                     <label className={labelCls}>Authorized Electronic Signature (Full Name) *</label>
-                                    <input className={inputCls} value={signature} onChange={(e) => setSignature(e.target.value)} required />
+                                    <input
+                                        className={getInputCls("signature")}
+                                        value={signature}
+                                        onChange={(e) => { setSignature(e.target.value); clearError("signature"); }}
+                                        onBlur={() => setFieldError("signature", signature.trim() ? null : "Enter your full name as an electronic signature.")}
+                                    />
+                                    {renderError("signature")}
                                 </div>
                             </div>
                         </div>
