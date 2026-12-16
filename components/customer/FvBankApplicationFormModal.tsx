@@ -38,7 +38,7 @@ interface AdditionalPerson {
 }
 
 interface RelatedEntity {
-    relationship: "Subsidiary" | "Affiliate" | "Shareholder";
+    relationship: "subsidiary" | "affiliate" | "shareholder";
     name: string;
     countryOfIncorporation: string;
     website: string;
@@ -50,13 +50,15 @@ const SOURCE_OF_FUNDS_OPTIONS = [
     { value: "revenue_from_business_operations", label: "Revenue from Business Operations" },
     { value: "intercompany_transfers", label: "Intercompany Transfers" },
     { value: "customer_payments", label: "Customer Payments" },
-    { value: "investor_capital", label: "Investor / Venture Capital" },
-    { value: "loans_financing", label: "Loans / Credit Facilities" },
+    { value: "capital_contribution", label: "Capital Contribution / Investors" },
+    { value: "loans_and_financing", label: "Loans and Financing" },
+    { value: "investment_income", label: "Investment Income" },
+    { value: "retained_earnings", label: "Retained Earnings" },
 ];
 
 const SOURCE_OF_WEALTH_OPTIONS = [
     { value: "employment_compensation", label: "Employment compensation (salaries, bonuses)" },
-    { value: "proceeds_from_real_estate_or_assets", label: "Sale of real estate / personal assets" },
+    { value: "proceeds_from_sale", label: "Sale of real estate / personal assets" },
     { value: "inheritance", label: "Inheritance" },
     { value: "investments", label: "Investments (Equities, Crypto)" },
     { value: "bank_loan", label: "Bank / Business Loan" },
@@ -64,11 +66,11 @@ const SOURCE_OF_WEALTH_OPTIONS = [
 ];
 
 const PROHIBITED_INDUSTRY_OPTIONS = [
-    { value: "marijuana_cannabis", label: "Marijuana or Cannabis" },
+    { value: "marjuana_or_cannabis", label: "Marijuana or Cannabis" },
     { value: "gambling", label: "Gambling" },
     { value: "cash_transactions", label: "Cash transactions" },
-    { value: "guns_arms_ammunition", label: "Guns, Arms or Ammunition" },
-    { value: "adult_content", label: "Adult content or Pornography" },
+    { value: "guns_arms_or_ammunition", label: "Guns, Arms or Ammunition" },
+    { value: "adult_content_or_pornography", label: "Adult content or Pornography" },
     { value: "precious_metals", label: "Precious Metals" },
     { value: "none_of_the_above", label: "None of the Above" },
 ];
@@ -77,14 +79,14 @@ const REGION_OPTIONS = [
     { value: "usa", label: "USA" },
     { value: "canada", label: "Canada" },
     { value: "europe", label: "Europe" },
-    { value: "asia_excluding_china", label: "Asia (Excluding China)" },
+    { value: "asia", label: "Asia (Excluding China)" },
     { value: "china", label: "China" },
     { value: "africa", label: "Africa" },
     { value: "middle_east", label: "Middle East" },
     { value: "south_america", label: "South America" },
     { value: "central_america", label: "Central America" },
     { value: "caribbean", label: "Caribbean" },
-    { value: "oceania", label: "Oceania" },
+    { value: "australia_nz", label: "Australia / NZ" },
 ];
 
 function toggleArrayItem(list: string[], value: string): string[] {
@@ -127,7 +129,7 @@ export function FvBankApplicationFormModal({
     const [mobilePhone, setMobilePhone] = useState(user?.phone || "");
     const [landlinePhone, setLandlinePhone] = useState("");
     const [bizBuildingNumber, setBizBuildingNumber] = useState("");
-    const [bizStreet, setBizStreet] = useState(organization.businessAddress || "");
+    const [bizStreet, setBizStreet] = useState((organization.businessAddress || "").slice(0, 40));
     const [bizCity, setBizCity] = useState("");
     const [bizState, setBizState] = useState("");
     const [bizPostalCode, setBizPostalCode] = useState("");
@@ -193,7 +195,9 @@ export function FvBankApplicationFormModal({
 
     // Step 5: Volume & Declaration
     const [expectedDepositVolumeTier, setExpectedDepositVolumeTier] = useState("low");
+    const [expectedDepositVolumeTierOther, setExpectedDepositVolumeTierOther] = useState("");
     const [expectedPaymentVolumeTier, setExpectedPaymentVolumeTier] = useState("low");
+    const [expectedPaymentVolumeTierOther, setExpectedPaymentVolumeTierOther] = useState("");
     const [purposeOfAccount, setPurposeOfAccount] = useState("operational");
     const [annualRevenue, setAnnualRevenue] = useState("tier2");
     const [signature, setSignature] = useState("");
@@ -242,67 +246,109 @@ export function FvBankApplicationFormModal({
         });
     };
 
+    const isUsNationality = nationality.trim().toUpperCase() === "US" || nationality.trim().toUpperCase() === "USA";
+
+    const validateAddressField = (val: string, label: string, minLen: number, maxLen: number): string | null => {
+        const trimmed = val.trim();
+        if (!trimmed) return `${label} is required.`;
+        if (trimmed.length < minLen) return `${label} must be at least ${minLen} characters.`;
+        if (trimmed.length > maxLen) return `${label} must be ${maxLen} characters or fewer (${trimmed.length}/${maxLen}). Shorten it or move unit/apt details to Building.`;
+        return null;
+    };
+
     const collectStepErrors = (targetStep: 1 | 2 | 3 | 4 | 5): Record<string, string> => {
         const e: Record<string, string> = {};
         if (targetStep === 1) {
-            if (!confirmNotFintechMsb) e.confirmNotFintechMsb = "You must confirm your business is not a Fintech or MSB.";
-            if (!businessName.trim()) e.businessName = "Business legal name is required.";
-            if (!countryOfRegistration.trim() || countryOfRegistration.trim().length < 2) e.countryOfRegistration = "Enter a valid country code or name.";
-            if (!businessRegistrationNumber.trim()) e.businessRegistrationNumber = "Business registration number is required.";
-            if (!formationDate) e.formationDate = "Registration date is required.";
-            if (!businessTaxId.trim()) e.businessTaxId = "Business Tax ID / EIN is required.";
-            if (!countriesOfOperations.trim()) e.countriesOfOperations = "Enter at least one country of operation.";
-            if (hasWebsite && !websiteUrl.trim()) e.websiteUrl = "Enter your company website URL.";
+            if (!confirmNotFintechMsb) e.confirmNotFintechMsb = "Confirm your business is not a Fintech or MSB.";
+            const bName = businessName.trim();
+            if (bName.length < 2 || bName.length > 100) e.businessName = "Business legal name must be between 2 and 100 characters.";
+            if (doingBusinessAs.trim().length > 100) e.doingBusinessAs = "DBA must be 100 characters or fewer.";
+            if (countryOfRegistration.trim().length < 2) e.countryOfRegistration = "Enter a 2-letter ISO country code (e.g. US, NG, GB).";
+            const regNo = businessRegistrationNumber.trim();
+            if (regNo.length < 2 || regNo.length > 50) e.businessRegistrationNumber = "Registration number must be between 2 and 50 characters.";
+            if (!formationDate) e.formationDate = "Select the business registration date.";
+            const bTax = businessTaxId.trim();
+            if (bTax.length < 2 || bTax.length > 20) e.businessTaxId = "Business Tax ID / EIN must be between 2 and 20 characters.";
+            if (!countriesOfOperations.trim()) e.countriesOfOperations = "Enter at least one country code (e.g. US, NG).";
+            if (hasWebsite) {
+                const u = websiteUrl.trim();
+                if (u.length < 5 || u.length > 500 || !/^https?:\/\/.+/i.test(u)) {
+                    e.websiteUrl = "Enter a valid website URL starting with http:// or https:// (5–500 chars).";
+                }
+            }
             if (bizSourceOfFunds.length === 0) e.bizSourceOfFunds = "Select at least one source of funds.";
             if (bizSourceOfWealth.length === 0) e.bizSourceOfWealth = "Select at least one source of wealth.";
         } else if (targetStep === 2) {
-            if (!mobileCountryCode.trim() || !/^\d+$/.test(mobileCountryCode.trim())) e.mobileCountryCode = "Numeric country code is required.";
-            if (mobilePhone.replace(/\D/g, "").length < 7) e.mobilePhone = "Enter a valid mobile phone number (at least 7 digits).";
-            if (!bizStreet.trim()) e.bizStreet = "Street address is required.";
-            if (!bizCity.trim()) e.bizCity = "City is required.";
-            if (!bizState.trim()) e.bizState = "State / Province is required.";
-            if (!bizPostalCode.trim()) e.bizPostalCode = "Postal code is required.";
-            if (!bizCountry.trim()) e.bizCountry = "Country is required.";
+            if (!mobileCountryCode.trim() || !/^\d{1,4}$/.test(mobileCountryCode.trim())) e.mobileCountryCode = "Enter digits only (e.g. 1 for US, 234 for NG).";
+            const digits = mobilePhone.replace(/\D/g, "");
+            if (digits.length < 7 || digits.length > 15) e.mobilePhone = "Enter 7–15 digits for mobile phone.";
+            if (bizBuildingNumber.trim().length > 40) e.bizBuildingNumber = `Building/Unit must be 40 characters or fewer (${bizBuildingNumber.trim().length}/40).`;
+            const sErr = validateAddressField(bizStreet, "Street", 2, 40);
+            if (sErr) e.bizStreet = sErr;
+            const cErr = validateAddressField(bizCity, "City", 2, 40);
+            if (cErr) e.bizCity = cErr;
+            const stErr = validateAddressField(bizState, "State / Province", 2, 40);
+            if (stErr) e.bizState = stErr;
+            if (!bizPostalCode.trim()) e.bizPostalCode = "Postal / ZIP code is required.";
+            if (bizCountry.trim().length < 2) e.bizCountry = "Enter a 2-letter ISO country code (e.g. US, NG).";
+
             if (!regSameAsPrincipal) {
-                if (!regStreet.trim()) e.regStreet = "Registered street is required.";
-                if (!regCity.trim()) e.regCity = "Registered city is required.";
-                if (!regState.trim()) e.regState = "Registered state is required.";
+                if (regBuilding.trim().length > 40) e.regBuilding = "Building must be 40 characters or fewer.";
+                const rs = validateAddressField(regStreet, "Registered street", 2, 40); if (rs) e.regStreet = rs;
+                const rc = validateAddressField(regCity, "Registered city", 2, 40); if (rc) e.regCity = rc;
+                const rst = validateAddressField(regState, "Registered state", 2, 40); if (rst) e.regState = rst;
                 if (!regPostal.trim()) e.regPostal = "Registered postal code is required.";
-                if (!regCountry.trim()) e.regCountry = "Registered country is required.";
+                if (regCountry.trim().length < 2) e.regCountry = "Enter a valid country code.";
             }
             if (!mailSameAsPrincipal) {
-                if (!mailStreet.trim()) e.mailStreet = "Mailing street is required.";
-                if (!mailCity.trim()) e.mailCity = "Mailing city is required.";
-                if (!mailState.trim()) e.mailState = "Mailing state is required.";
+                if (mailBuilding.trim().length > 40) e.mailBuilding = "Building must be 40 characters or fewer.";
+                const ms = validateAddressField(mailStreet, "Mailing street", 2, 40); if (ms) e.mailStreet = ms;
+                const mc = validateAddressField(mailCity, "Mailing city", 2, 40); if (mc) e.mailCity = mc;
+                const mst = validateAddressField(mailState, "Mailing state", 2, 40); if (mst) e.mailState = mst;
                 if (!mailPostal.trim()) e.mailPostal = "Mailing postal code is required.";
-                if (!mailCountry.trim()) e.mailCountry = "Mailing country is required.";
+                if (mailCountry.trim().length < 2) e.mailCountry = "Enter a valid country code.";
             }
         } else if (targetStep === 3) {
-            if (!firstName.trim()) e.firstName = "First name is required.";
-            if (!lastName.trim()) e.lastName = "Last name is required.";
-            if (!username.trim() || username.trim().length < 3) e.username = "Username must be at least 3 characters.";
-            if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = "Enter a valid email address.";
-            if (indMobilePhone.replace(/\D/g, "").length < 7) e.indMobilePhone = "Enter a valid mobile phone (at least 7 digits).";
+            if (firstName.trim().length < 2 || firstName.trim().length > 50) e.firstName = "First name must be 2–50 characters.";
+            if (middleName.trim().length > 50) e.middleName = "Middle name must be 50 characters or fewer.";
+            if (lastName.trim().length < 2 || lastName.trim().length > 50) e.lastName = "Last name must be 2–50 characters.";
+            if (username.trim().length < 3) e.username = "Username must be at least 3 characters.";
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = "Enter a valid email address.";
+            const indDigits = indMobilePhone.replace(/\D/g, "");
+            if (indDigits.length < 7 || indDigits.length > 15) e.indMobilePhone = "Enter 7–15 digits for mobile phone.";
             if (!dateOfBirth) e.dateOfBirth = "Date of birth is required.";
-            if (!motherMaidenName.trim()) e.motherMaidenName = "Mother's maiden name is required.";
-            if (!nationality.trim()) e.nationality = "Nationality is required.";
-            if (!countryOfBirth.trim()) e.countryOfBirth = "Country of birth is required.";
+            if (!motherMaidenName.trim()) e.motherMaidenName = "Mother's maiden name is required by FV Bank.";
+            if (nationality.trim().length < 2) e.nationality = "Enter a 2-letter ISO code (e.g. NG, US).";
+            if (countryOfBirth.trim().length < 2) e.countryOfBirth = "Enter a 2-letter ISO code (e.g. NG, US).";
+            if ((isShareHolder || isAuthorizedUser || isControlPerson || isDirector) && (!taxId.trim() || taxId.trim().length > 20)) {
+                e.taxId = "Personal Tax ID / NIN / BVN is required (1–20 characters).";
+            }
+            if (isUsNationality && ssn.replace(/\D/g, "").length !== 9) {
+                e.ssn = "US citizens must provide a 9-digit SSN (no spaces).";
+            }
             if (indSourceOfWealth.length === 0) e.indSourceOfWealth = "Select at least one source of wealth.";
-            if (!indBuildingNumber.trim()) e.indBuildingNumber = "Building / Apt is required.";
-            if (!indStreet.trim()) e.indStreet = "Residential street is required.";
-            if (!indCity.trim()) e.indCity = "City is required.";
-            if (!indState.trim()) e.indState = "State is required.";
+
+            const ibErr = validateAddressField(indBuildingNumber, "Building / Apt", 1, 40); if (ibErr) e.indBuildingNumber = ibErr;
+            const isErr = validateAddressField(indStreet, "Residential street", 2, 40); if (isErr) e.indStreet = isErr;
+            const icErr = validateAddressField(indCity, "City", 2, 40); if (icErr) e.indCity = icErr;
+            const istErr = validateAddressField(indState, "State", 2, 40); if (istErr) e.indState = istErr;
             if (!indPostalCode.trim()) e.indPostalCode = "Postal code is required.";
-            if (!indCountry.trim()) e.indCountry = "Country is required.";
+            if (indCountry.trim().length < 2) e.indCountry = "Enter a 2-letter ISO code.";
         } else if (targetStep === 4) {
-            if (!primaryBusinessActivities.trim()) e.primaryBusinessActivities = "Describe your primary business activities.";
-            if (!customerDescription.trim()) e.customerDescription = "Describe who your customers are.";
+            if (primaryBusinessActivities.trim().length < 10) e.primaryBusinessActivities = "Describe your primary business activities (at least 10 characters).";
+            if (customerDescription.trim().length < 5) e.customerDescription = "Describe who your customers are (at least 5 characters).";
             if (illegalImmoralDisclosure.length === 0) e.illegalImmoralDisclosure = "Select at least one option (or None of the Above).";
             if (depositLocations.length === 0) e.depositLocations = "Select at least one deposit location.";
             if (paymentLocations.length === 0) e.paymentLocations = "Select at least one payment location.";
         } else if (targetStep === 5) {
+            if (expectedDepositVolumeTier === "other" && !expectedDepositVolumeTierOther.trim()) {
+                e.expectedDepositVolumeTierOther = "Specify your expected deposit volume (e.g. 100K-1M).";
+            }
+            if (expectedPaymentVolumeTier === "other" && !expectedPaymentVolumeTierOther.trim()) {
+                e.expectedPaymentVolumeTierOther = "Specify your expected payment volume (e.g. 100K-1M).";
+            }
             if (!agreed) e.agreed = "You must accept the Terms & Conditions and Declaration.";
-            if (!signature.trim()) e.signature = "Enter your full name as an electronic signature.";
+            if (signature.trim().length < 2) e.signature = "Enter your full name as an electronic signature.";
         }
         return e;
     };
@@ -378,7 +424,9 @@ export function FvBankApplicationFormModal({
                     purposeOfAccount,
                     annualRevenue,
                     expectedDepositVolumeTier,
+                    expectedDepositVolumeTierOther: expectedDepositVolumeTier === "other" ? expectedDepositVolumeTierOther.trim() : undefined,
                     expectedPaymentVolumeTier,
+                    expectedPaymentVolumeTierOther: expectedPaymentVolumeTier === "other" ? expectedPaymentVolumeTierOther.trim() : undefined,
                     buildingNumber: bizBuildingNumber.trim() || "1",
                     street: bizStreet.trim(),
                     city: bizCity.trim(),
@@ -392,8 +440,8 @@ export function FvBankApplicationFormModal({
                         ? undefined
                         : { buildingNumber: mailBuilding, street: mailStreet, city: mailCity, state: mailState, postalCode: mailPostal, country: mailCountry },
                     mobileCountryCode: Number(mobileCountryCode) || 1,
-                    mobilePhone: mobilePhone.trim(),
-                    landlinePhone: landlinePhone.trim() || undefined,
+                    mobilePhone: mobilePhone.replace(/\D/g, ""),
+                    landlinePhone: landlinePhone.replace(/\D/g, "") || undefined,
                     hasEntity: hasRelatedEntity,
                     relatedEntities: hasRelatedEntity ? relatedEntities : [],
                     signature: signature.trim(),
@@ -410,11 +458,11 @@ export function FvBankApplicationFormModal({
                     countryOfBirth: countryOfBirth.trim(),
                     email: email.trim(),
                     mobileCountryCode: Number(mobileCountryCode) || 1,
-                    mobilePhone: indMobilePhone.trim(),
+                    mobilePhone: indMobilePhone.replace(/\D/g, ""),
                     passportNumber: passportNumber.trim() || undefined,
                     countryOfIssuance: countryOfIssuance.trim() || nationality.trim(),
                     taxId: taxId.trim() || undefined,
-                    ssn: nationality.trim().toUpperCase() === "US" ? (ssn.replace(/\D/g, "").slice(0, 9) || undefined) : undefined,
+                    ssn: isUsNationality ? (ssn.replace(/\D/g, "").slice(0, 9) || undefined) : undefined,
                     role,
                     accessType,
                     ownershipPercentage: Number(ownershipPercentage) || 100,
@@ -464,6 +512,11 @@ export function FvBankApplicationFormModal({
     const labelCls = "block text-xs font-medium text-gray-600 mb-1";
     const renderError = (field: string) =>
         errors[field] ? <p className="text-[11px] text-red-600 mt-1">{errors[field]}</p> : null;
+    const renderCounter = (val: string, max = 40) => (
+        <span className={`text-[10px] float-right ${val.trim().length > max ? "text-red-600 font-bold" : "text-gray-400"}`}>
+            {val.trim().length}/{max}
+        </span>
+    );
 
     const stepsMeta = [
         { num: 1, label: "Identity", icon: Building2 },
@@ -512,7 +565,10 @@ export function FvBankApplicationFormModal({
                     {submitError && (
                         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
                             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                            <span>{submitError}</span>
+                            <div>
+                                <p className="font-semibold">Please review the highlighted issue:</p>
+                                <p>{submitError}</p>
+                            </div>
                         </div>
                     )}
 
@@ -535,18 +591,20 @@ export function FvBankApplicationFormModal({
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className={labelCls}>Business Legal Name *</label>
+                                    <label className={labelCls}>Business Legal Name * {renderCounter(businessName, 100)}</label>
                                     <input
                                         className={getInputCls("businessName")}
                                         value={businessName}
+                                        maxLength={100}
                                         onChange={(e) => { setBusinessName(e.target.value); clearError("businessName"); }}
-                                        onBlur={() => setFieldError("businessName", businessName.trim() ? null : "Business legal name is required.")}
+                                        onBlur={() => setFieldError("businessName", businessName.trim().length >= 2 ? null : "Business legal name must be 2–100 characters.")}
                                     />
                                     {renderError("businessName")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Doing Business As (DBA)</label>
-                                    <input className={getInputCls()} value={doingBusinessAs} onChange={(e) => setDoingBusinessAs(e.target.value)} />
+                                    <label className={labelCls}>Doing Business As (DBA) {renderCounter(doingBusinessAs, 100)}</label>
+                                    <input className={getInputCls("doingBusinessAs")} maxLength={100} value={doingBusinessAs} onChange={(e) => { setDoingBusinessAs(e.target.value); clearError("doingBusinessAs"); }} />
+                                    {renderError("doingBusinessAs")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Entity Type *</label>
@@ -558,8 +616,10 @@ export function FvBankApplicationFormModal({
                                         <option value="Partnership">Partnership</option>
                                         <option value="Limited_Partnership">Limited Partnership (LP)</option>
                                         <option value="Limited_Liability_Partnership">Limited Liability Partnership (LLP)</option>
+                                        <option value="Cooperative">Cooperative (Co-op)</option>
                                         <option value="Non_Profit_Organisation">Non-Profit Organisation (NPO)</option>
                                         <option value="Benefit_Corporation">Benefit Corporation (B-Corp)</option>
+                                        <option value="Trust">Trust</option>
                                     </select>
                                 </div>
                                 <div>
@@ -573,30 +633,32 @@ export function FvBankApplicationFormModal({
                                         <option value="transportation">Transportation &amp; Warehousing</option>
                                         <option value="agriculture">Agriculture &amp; Commodities</option>
                                         <option value="construction">Construction</option>
+                                        <option value="other">Other</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Country of Business Registration (ISO2) *</label>
+                                    <label className={labelCls}>Country of Business Registration (2-letter ISO) *</label>
                                     <input
                                         className={getInputCls("countryOfRegistration")}
                                         value={countryOfRegistration}
                                         onChange={(e) => { setCountryOfRegistration(e.target.value); clearError("countryOfRegistration"); }}
-                                        onBlur={() => setFieldError("countryOfRegistration", countryOfRegistration.trim().length >= 2 ? null : "Enter a valid country code or name.")}
-                                        placeholder="US, NG, GB, CA..."
+                                        onBlur={() => setFieldError("countryOfRegistration", countryOfRegistration.trim().length >= 2 ? null : "Enter a 2-letter ISO country code (e.g. US, NG, GB).")}
+                                        placeholder="e.g. US, NG, GB, CA"
                                     />
                                     {renderError("countryOfRegistration")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Registration State / Province</label>
-                                    <input className={getInputCls()} value={registrationState} onChange={(e) => setRegistrationState(e.target.value)} placeholder="DE, NY, Lagos..." />
+                                    <input className={getInputCls()} value={registrationState} onChange={(e) => setRegistrationState(e.target.value)} placeholder="e.g. DE, NY, Lagos" />
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Business Registration Number *</label>
+                                    <label className={labelCls}>Business Registration Number (2–50 chars) *</label>
                                     <input
                                         className={getInputCls("businessRegistrationNumber")}
+                                        maxLength={50}
                                         value={businessRegistrationNumber}
                                         onChange={(e) => { setBusinessRegistrationNumber(e.target.value); clearError("businessRegistrationNumber"); }}
-                                        onBlur={() => setFieldError("businessRegistrationNumber", businessRegistrationNumber.trim() ? null : "Business registration number is required.")}
+                                        onBlur={() => setFieldError("businessRegistrationNumber", businessRegistrationNumber.trim().length >= 2 ? null : "Registration number must be 2–50 characters.")}
                                     />
                                     {renderError("businessRegistrationNumber")}
                                 </div>
@@ -607,17 +669,18 @@ export function FvBankApplicationFormModal({
                                         className={getInputCls("formationDate")}
                                         value={formationDate}
                                         onChange={(e) => { setFormationDate(e.target.value); clearError("formationDate"); }}
-                                        onBlur={() => setFieldError("formationDate", formationDate ? null : "Registration date is required.")}
+                                        onBlur={() => setFieldError("formationDate", formationDate ? null : "Select the business registration date.")}
                                     />
                                     {renderError("formationDate")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Business Tax ID / EIN *</label>
+                                    <label className={labelCls}>Business Tax ID / EIN (2–20 chars) *</label>
                                     <input
                                         className={getInputCls("businessTaxId")}
+                                        maxLength={20}
                                         value={businessTaxId}
                                         onChange={(e) => { setBusinessTaxId(e.target.value); clearError("businessTaxId"); }}
-                                        onBlur={() => setFieldError("businessTaxId", businessTaxId.trim() ? null : "Business Tax ID / EIN is required.")}
+                                        onBlur={() => setFieldError("businessTaxId", businessTaxId.trim().length >= 2 ? null : "Business Tax ID / EIN must be 2–20 characters.")}
                                     />
                                     {renderError("businessTaxId")}
                                 </div>
@@ -627,8 +690,8 @@ export function FvBankApplicationFormModal({
                                         className={getInputCls("countriesOfOperations")}
                                         value={countriesOfOperations}
                                         onChange={(e) => { setCountriesOfOperations(e.target.value); clearError("countriesOfOperations"); }}
-                                        onBlur={() => setFieldError("countriesOfOperations", countriesOfOperations.trim() ? null : "Enter at least one country of operation.")}
-                                        placeholder="US, NG, GB"
+                                        onBlur={() => setFieldError("countriesOfOperations", countriesOfOperations.trim() ? null : "Enter at least one country code (e.g. US, NG).")}
+                                        placeholder="e.g. US, NG, GB"
                                     />
                                     {renderError("countriesOfOperations")}
                                 </div>
@@ -651,8 +714,9 @@ export function FvBankApplicationFormModal({
                                             <input
                                                 className={`flex-1 px-2.5 py-1 border rounded text-xs ${errors.websiteUrl ? "border-red-500" : "border-gray-200"}`}
                                                 value={websiteUrl}
+                                                maxLength={500}
                                                 onChange={(e) => { setWebsiteUrl(e.target.value); clearError("websiteUrl"); }}
-                                                onBlur={() => setFieldError("websiteUrl", !hasWebsite || websiteUrl.trim() ? null : "Enter your company website URL.")}
+                                                onBlur={() => setFieldError("websiteUrl", !hasWebsite || /^https?:\/\/.{3,}/i.test(websiteUrl.trim()) ? null : "Must start with http:// or https://")}
                                                 placeholder="https://company.com"
                                             />
                                         )}
@@ -702,23 +766,26 @@ export function FvBankApplicationFormModal({
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">Business Contact Numbers</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className={labelCls}>Country Code *</label>
+                                    <label className={labelCls}>Country Code (digits only) *</label>
                                     <input
                                         className={getInputCls("mobileCountryCode")}
                                         value={mobileCountryCode}
                                         onChange={(e) => { setMobileCountryCode(e.target.value); clearError("mobileCountryCode"); }}
-                                        onBlur={() => setFieldError("mobileCountryCode", /^\d+$/.test(mobileCountryCode.trim()) ? null : "Numeric country code is required.")}
+                                        onBlur={() => setFieldError("mobileCountryCode", /^\d{1,4}$/.test(mobileCountryCode.trim()) ? null : "Enter digits only (e.g. 1 or 234).")}
                                         placeholder="1 or 234"
                                     />
                                     {renderError("mobileCountryCode")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Mobile Phone *</label>
+                                    <label className={labelCls}>Mobile Phone (7–15 digits) *</label>
                                     <input
                                         className={getInputCls("mobilePhone")}
                                         value={mobilePhone}
                                         onChange={(e) => { setMobilePhone(e.target.value); clearError("mobilePhone"); }}
-                                        onBlur={() => setFieldError("mobilePhone", mobilePhone.replace(/\D/g, "").length >= 7 ? null : "Enter a valid mobile phone number.")}
+                                        onBlur={() => {
+                                            const d = mobilePhone.replace(/\D/g, "");
+                                            setFieldError("mobilePhone", d.length >= 7 && d.length <= 15 ? null : "Enter 7–15 digits.");
+                                        }}
                                     />
                                     {renderError("mobilePhone")}
                                 </div>
@@ -728,39 +795,49 @@ export function FvBankApplicationFormModal({
                                 </div>
                             </div>
 
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 pt-2">Principal Place of Business *</h4>
+                            <div className="flex items-center justify-between pt-2">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">Principal Place of Business *</h4>
+                                <span className="text-[11px] text-gray-400">FV Bank limit: max 40 chars per address field</span>
+                            </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className={labelCls}>Building / Unit</label>
-                                    <input className={getInputCls()} value={bizBuildingNumber} onChange={(e) => setBizBuildingNumber(e.target.value)} placeholder="100" />
+                                    <label className={labelCls}>Building / Unit {renderCounter(bizBuildingNumber, 40)}</label>
+                                    <input
+                                        className={getInputCls("bizBuildingNumber")}
+                                        value={bizBuildingNumber}
+                                        onChange={(e) => { setBizBuildingNumber(e.target.value); clearError("bizBuildingNumber"); }}
+                                        onBlur={() => setFieldError("bizBuildingNumber", bizBuildingNumber.trim().length <= 40 ? null : "Building/Unit must be 40 characters or fewer.")}
+                                        placeholder="100"
+                                    />
+                                    {renderError("bizBuildingNumber")}
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <label className={labelCls}>Street *</label>
+                                    <label className={labelCls}>Street * {renderCounter(bizStreet, 40)}</label>
                                     <input
                                         className={getInputCls("bizStreet")}
                                         value={bizStreet}
                                         onChange={(e) => { setBizStreet(e.target.value); clearError("bizStreet"); }}
-                                        onBlur={() => setFieldError("bizStreet", bizStreet.trim() ? null : "Street address is required.")}
+                                        onBlur={() => setFieldError("bizStreet", validateAddressField(bizStreet, "Street", 2, 40))}
                                     />
                                     {renderError("bizStreet")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>City *</label>
+                                    <label className={labelCls}>City (2–40 chars) * {renderCounter(bizCity, 40)}</label>
                                     <input
                                         className={getInputCls("bizCity")}
                                         value={bizCity}
                                         onChange={(e) => { setBizCity(e.target.value); clearError("bizCity"); }}
-                                        onBlur={() => setFieldError("bizCity", bizCity.trim() ? null : "City is required.")}
+                                        onBlur={() => setFieldError("bizCity", validateAddressField(bizCity, "City", 2, 40))}
                                     />
                                     {renderError("bizCity")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>State / Province *</label>
+                                    <label className={labelCls}>State / Province (2–40 chars) * {renderCounter(bizState, 40)}</label>
                                     <input
                                         className={getInputCls("bizState")}
                                         value={bizState}
                                         onChange={(e) => { setBizState(e.target.value); clearError("bizState"); }}
-                                        onBlur={() => setFieldError("bizState", bizState.trim() ? null : "State / Province is required.")}
+                                        onBlur={() => setFieldError("bizState", validateAddressField(bizState, "State / Province", 2, 40))}
                                     />
                                     {renderError("bizState")}
                                 </div>
@@ -770,17 +847,17 @@ export function FvBankApplicationFormModal({
                                         className={getInputCls("bizPostalCode")}
                                         value={bizPostalCode}
                                         onChange={(e) => { setBizPostalCode(e.target.value); clearError("bizPostalCode"); }}
-                                        onBlur={() => setFieldError("bizPostalCode", bizPostalCode.trim() ? null : "Postal code is required.")}
+                                        onBlur={() => setFieldError("bizPostalCode", bizPostalCode.trim() ? null : "Postal / ZIP code is required.")}
                                     />
                                     {renderError("bizPostalCode")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Country (ISO2) *</label>
+                                    <label className={labelCls}>Country (2-letter ISO) *</label>
                                     <input
                                         className={getInputCls("bizCountry")}
                                         value={bizCountry}
                                         onChange={(e) => { setBizCountry(e.target.value); clearError("bizCountry"); }}
-                                        onBlur={() => setFieldError("bizCountry", bizCountry.trim() ? null : "Country is required.")}
+                                        onBlur={() => setFieldError("bizCountry", bizCountry.trim().length >= 2 ? null : "Enter a 2-letter ISO code (e.g. US, NG).")}
                                     />
                                     {renderError("bizCountry")}
                                 </div>
@@ -793,17 +870,20 @@ export function FvBankApplicationFormModal({
                                 </label>
                                 {!regSameAsPrincipal && (
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
-                                        <input className={getInputCls()} placeholder="Building" value={regBuilding} onChange={(e) => setRegBuilding(e.target.value)} />
+                                        <div>
+                                            <input className={getInputCls("regBuilding")} placeholder="Building (max 40)" value={regBuilding} onChange={(e) => { setRegBuilding(e.target.value); clearError("regBuilding"); }} />
+                                            {renderError("regBuilding")}
+                                        </div>
                                         <div className="sm:col-span-2">
-                                            <input className={getInputCls("regStreet")} placeholder="Street *" value={regStreet} onChange={(e) => { setRegStreet(e.target.value); clearError("regStreet"); }} />
+                                            <input className={getInputCls("regStreet")} placeholder="Street * (max 40)" value={regStreet} onChange={(e) => { setRegStreet(e.target.value); clearError("regStreet"); }} />
                                             {renderError("regStreet")}
                                         </div>
                                         <div>
-                                            <input className={getInputCls("regCity")} placeholder="City *" value={regCity} onChange={(e) => { setRegCity(e.target.value); clearError("regCity"); }} />
+                                            <input className={getInputCls("regCity")} placeholder="City * (2–40)" value={regCity} onChange={(e) => { setRegCity(e.target.value); clearError("regCity"); }} />
                                             {renderError("regCity")}
                                         </div>
                                         <div>
-                                            <input className={getInputCls("regState")} placeholder="State *" value={regState} onChange={(e) => { setRegState(e.target.value); clearError("regState"); }} />
+                                            <input className={getInputCls("regState")} placeholder="State * (2–40)" value={regState} onChange={(e) => { setRegState(e.target.value); clearError("regState"); }} />
                                             {renderError("regState")}
                                         </div>
                                         <div>
@@ -825,17 +905,20 @@ export function FvBankApplicationFormModal({
                                 </label>
                                 {!mailSameAsPrincipal && (
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
-                                        <input className={getInputCls()} placeholder="Building" value={mailBuilding} onChange={(e) => setMailBuilding(e.target.value)} />
+                                        <div>
+                                            <input className={getInputCls("mailBuilding")} placeholder="Building (max 40)" value={mailBuilding} onChange={(e) => { setMailBuilding(e.target.value); clearError("mailBuilding"); }} />
+                                            {renderError("mailBuilding")}
+                                        </div>
                                         <div className="sm:col-span-2">
-                                            <input className={getInputCls("mailStreet")} placeholder="Street *" value={mailStreet} onChange={(e) => { setMailStreet(e.target.value); clearError("mailStreet"); }} />
+                                            <input className={getInputCls("mailStreet")} placeholder="Street * (max 40)" value={mailStreet} onChange={(e) => { setMailStreet(e.target.value); clearError("mailStreet"); }} />
                                             {renderError("mailStreet")}
                                         </div>
                                         <div>
-                                            <input className={getInputCls("mailCity")} placeholder="City *" value={mailCity} onChange={(e) => { setMailCity(e.target.value); clearError("mailCity"); }} />
+                                            <input className={getInputCls("mailCity")} placeholder="City * (2–40)" value={mailCity} onChange={(e) => { setMailCity(e.target.value); clearError("mailCity"); }} />
                                             {renderError("mailCity")}
                                         </div>
                                         <div>
-                                            <input className={getInputCls("mailState")} placeholder="State *" value={mailState} onChange={(e) => { setMailState(e.target.value); clearError("mailState"); }} />
+                                            <input className={getInputCls("mailState")} placeholder="State * (2–40)" value={mailState} onChange={(e) => { setMailState(e.target.value); clearError("mailState"); }} />
                                             {renderError("mailState")}
                                         </div>
                                         <div>
@@ -857,21 +940,22 @@ export function FvBankApplicationFormModal({
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">Primary Contact / Owner / Control Prong</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className={labelCls}>First Name *</label>
-                                    <input className={getInputCls("firstName")} value={firstName} onChange={(e) => { setFirstName(e.target.value); clearError("firstName"); }} onBlur={() => setFieldError("firstName", firstName.trim() ? null : "First name is required.")} />
+                                    <label className={labelCls}>First Name (2–50 chars) *</label>
+                                    <input className={getInputCls("firstName")} maxLength={50} value={firstName} onChange={(e) => { setFirstName(e.target.value); clearError("firstName"); }} onBlur={() => setFieldError("firstName", firstName.trim().length >= 2 ? null : "First name must be 2–50 characters.")} />
                                     {renderError("firstName")}
                                 </div>
                                 <div>
                                     <label className={labelCls}>Middle Name</label>
-                                    <input className={getInputCls()} value={middleName} onChange={(e) => setMiddleName(e.target.value)} />
+                                    <input className={getInputCls("middleName")} maxLength={50} value={middleName} onChange={(e) => { setMiddleName(e.target.value); clearError("middleName"); }} />
+                                    {renderError("middleName")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Last Name *</label>
-                                    <input className={getInputCls("lastName")} value={lastName} onChange={(e) => { setLastName(e.target.value); clearError("lastName"); }} onBlur={() => setFieldError("lastName", lastName.trim() ? null : "Last name is required.")} />
+                                    <label className={labelCls}>Last Name (2–50 chars) *</label>
+                                    <input className={getInputCls("lastName")} maxLength={50} value={lastName} onChange={(e) => { setLastName(e.target.value); clearError("lastName"); }} onBlur={() => setFieldError("lastName", lastName.trim().length >= 2 ? null : "Last name must be 2–50 characters.")} />
                                     {renderError("lastName")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Username *</label>
+                                    <label className={labelCls}>Username (min 3 chars) *</label>
                                     <input className={getInputCls("username")} value={username} onChange={(e) => { setUsername(e.target.value); clearError("username"); }} onBlur={() => setFieldError("username", username.trim().length >= 3 ? null : "Username must be at least 3 characters.")} />
                                     {renderError("username")}
                                 </div>
@@ -881,8 +965,11 @@ export function FvBankApplicationFormModal({
                                     {renderError("email")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Mobile Phone *</label>
-                                    <input className={getInputCls("indMobilePhone")} value={indMobilePhone} onChange={(e) => { setIndMobilePhone(e.target.value); clearError("indMobilePhone"); }} onBlur={() => setFieldError("indMobilePhone", indMobilePhone.replace(/\D/g, "").length >= 7 ? null : "Enter a valid mobile phone number.")} />
+                                    <label className={labelCls}>Mobile Phone (7–15 digits) *</label>
+                                    <input className={getInputCls("indMobilePhone")} value={indMobilePhone} onChange={(e) => { setIndMobilePhone(e.target.value); clearError("indMobilePhone"); }} onBlur={() => {
+                                        const d = indMobilePhone.replace(/\D/g, "");
+                                        setFieldError("indMobilePhone", d.length >= 7 && d.length <= 15 ? null : "Enter 7–15 digits.");
+                                    }} />
                                     {renderError("indMobilePhone")}
                                 </div>
                                 <div>
@@ -904,30 +991,34 @@ export function FvBankApplicationFormModal({
                                     {renderError("motherMaidenName")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Nationality (ISO2) *</label>
-                                    <input className={getInputCls("nationality")} value={nationality} onChange={(e) => { setNationality(e.target.value); clearError("nationality"); }} onBlur={() => setFieldError("nationality", nationality.trim() ? null : "Nationality is required.")} />
+                                    <label className={labelCls}>Nationality (2-letter ISO) *</label>
+                                    <input className={getInputCls("nationality")} value={nationality} onChange={(e) => { setNationality(e.target.value); clearError("nationality"); }} onBlur={() => setFieldError("nationality", nationality.trim().length >= 2 ? null : "Enter a 2-letter ISO code (e.g. NG, US).")} />
                                     {renderError("nationality")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Country of Birth (ISO2) *</label>
-                                    <input className={getInputCls("countryOfBirth")} value={countryOfBirth} onChange={(e) => { setCountryOfBirth(e.target.value); clearError("countryOfBirth"); }} onBlur={() => setFieldError("countryOfBirth", countryOfBirth.trim() ? null : "Country of birth is required.")} />
+                                    <label className={labelCls}>Country of Birth (2-letter ISO) *</label>
+                                    <input className={getInputCls("countryOfBirth")} value={countryOfBirth} onChange={(e) => { setCountryOfBirth(e.target.value); clearError("countryOfBirth"); }} onBlur={() => setFieldError("countryOfBirth", countryOfBirth.trim().length >= 2 ? null : "Enter a 2-letter ISO code (e.g. NG, US).")} />
                                     {renderError("countryOfBirth")}
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Passport / ID Number</label>
-                                    <input className={getInputCls()} value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} />
+                                    <label className={labelCls}>Passport / ID Number (optional, alphanumeric)</label>
+                                    <input className={getInputCls()} value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="e.g. A12345678" />
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Country of Issuance (ISO2)</label>
+                                    <label className={labelCls}>Country of ID Issuance (2-letter ISO)</label>
                                     <input className={getInputCls()} value={countryOfIssuance} onChange={(e) => setCountryOfIssuance(e.target.value)} />
                                 </div>
                                 <div>
                                     <label className={labelCls}>Role *</label>
                                     <select className={getInputCls()} value={role} onChange={(e) => setRole(e.target.value)}>
                                         <option value="ceo">CEO</option>
-                                        <option value="director">Director</option>
-                                        <option value="owner">Owner / UBO</option>
-                                        <option value="authorized_signatory">Authorized Signatory</option>
+                                        <option value="cfo">CFO</option>
+                                        <option value="coo">COO</option>
+                                        <option value="president">President</option>
+                                        <option value="vice_president">Vice President</option>
+                                        <option value="partner">Partner</option>
+                                        <option value="manager">Manager</option>
+                                        <option value="other">Other</option>
                                     </select>
                                 </div>
                                 <div>
@@ -944,13 +1035,29 @@ export function FvBankApplicationFormModal({
                                     <input type="number" min="0" max="100" className={getInputCls()} value={ownershipPercentage} onChange={(e) => setOwnershipPercentage(e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className={labelCls}>Personal Tax ID (Optional for non-US)</label>
-                                    <input className={getInputCls()} value={taxId} onChange={(e) => setTaxId(e.target.value)} />
+                                    <label className={labelCls}>Personal Tax ID / NIN / BVN (1–20 chars) *</label>
+                                    <input
+                                        className={getInputCls("taxId")}
+                                        maxLength={20}
+                                        value={taxId}
+                                        onChange={(e) => { setTaxId(e.target.value); clearError("taxId"); }}
+                                        onBlur={() => setFieldError("taxId", taxId.trim() ? null : "Personal Tax ID / NIN / BVN is required by FV Bank.")}
+                                        placeholder="e.g. TIN, NIN, or BVN"
+                                    />
+                                    {renderError("taxId")}
                                 </div>
-                                {nationality.trim().toUpperCase() === "US" && (
+                                {isUsNationality && (
                                     <div>
-                                        <label className={labelCls}>SSN (US Citizens)</label>
-                                        <input className={getInputCls()} value={ssn} onChange={(e) => setSsn(e.target.value)} placeholder="9 digits" maxLength={11} />
+                                        <label className={labelCls}>SSN (9 digits, US Citizens) *</label>
+                                        <input
+                                            className={getInputCls("ssn")}
+                                            value={ssn}
+                                            onChange={(e) => { setSsn(e.target.value); clearError("ssn"); }}
+                                            onBlur={() => setFieldError("ssn", ssn.replace(/\D/g, "").length === 9 ? null : "Enter 9 digits (no hyphens).")}
+                                            placeholder="123456789"
+                                            maxLength={11}
+                                        />
+                                        {renderError("ssn")}
                                     </div>
                                 )}
                             </div>
@@ -977,30 +1084,39 @@ export function FvBankApplicationFormModal({
                                 {renderError("indSourceOfWealth")}
                             </div>
 
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 pt-2">Residential Address *</h4>
+                            <div className="flex items-center justify-between pt-2">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">Residential Address *</h4>
+                                <span className="text-[11px] text-gray-400">Max 40 chars per field</span>
+                            </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <input className={getInputCls("indBuildingNumber")} placeholder="Building / Apt *" value={indBuildingNumber} onChange={(e) => { setIndBuildingNumber(e.target.value); clearError("indBuildingNumber"); }} onBlur={() => setFieldError("indBuildingNumber", indBuildingNumber.trim() ? null : "Building / Apt is required.")} />
+                                    <label className={labelCls}>Building / Apt * {renderCounter(indBuildingNumber, 40)}</label>
+                                    <input className={getInputCls("indBuildingNumber")} placeholder="e.g. Apt 4B" value={indBuildingNumber} onChange={(e) => { setIndBuildingNumber(e.target.value); clearError("indBuildingNumber"); }} onBlur={() => setFieldError("indBuildingNumber", validateAddressField(indBuildingNumber, "Building / Apt", 1, 40))} />
                                     {renderError("indBuildingNumber")}
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <input className={getInputCls("indStreet")} placeholder="Street Address *" value={indStreet} onChange={(e) => { setIndStreet(e.target.value); clearError("indStreet"); }} onBlur={() => setFieldError("indStreet", indStreet.trim() ? null : "Residential street is required.")} />
+                                    <label className={labelCls}>Street Address * {renderCounter(indStreet, 40)}</label>
+                                    <input className={getInputCls("indStreet")} placeholder="Max 40 chars" value={indStreet} onChange={(e) => { setIndStreet(e.target.value); clearError("indStreet"); }} onBlur={() => setFieldError("indStreet", validateAddressField(indStreet, "Residential street", 2, 40))} />
                                     {renderError("indStreet")}
                                 </div>
                                 <div>
-                                    <input className={getInputCls("indCity")} placeholder="City *" value={indCity} onChange={(e) => { setIndCity(e.target.value); clearError("indCity"); }} onBlur={() => setFieldError("indCity", indCity.trim() ? null : "City is required.")} />
+                                    <label className={labelCls}>City (2–40 chars) * {renderCounter(indCity, 40)}</label>
+                                    <input className={getInputCls("indCity")} value={indCity} onChange={(e) => { setIndCity(e.target.value); clearError("indCity"); }} onBlur={() => setFieldError("indCity", validateAddressField(indCity, "City", 2, 40))} />
                                     {renderError("indCity")}
                                 </div>
                                 <div>
-                                    <input className={getInputCls("indState")} placeholder="State *" value={indState} onChange={(e) => { setIndState(e.target.value); clearError("indState"); }} onBlur={() => setFieldError("indState", indState.trim() ? null : "State is required.")} />
+                                    <label className={labelCls}>State (2–40 chars) * {renderCounter(indState, 40)}</label>
+                                    <input className={getInputCls("indState")} value={indState} onChange={(e) => { setIndState(e.target.value); clearError("indState"); }} onBlur={() => setFieldError("indState", validateAddressField(indState, "State", 2, 40))} />
                                     {renderError("indState")}
                                 </div>
                                 <div>
-                                    <input className={getInputCls("indPostalCode")} placeholder="Postal Code *" value={indPostalCode} onChange={(e) => { setIndPostalCode(e.target.value); clearError("indPostalCode"); }} onBlur={() => setFieldError("indPostalCode", indPostalCode.trim() ? null : "Postal code is required.")} />
+                                    <label className={labelCls}>Postal Code *</label>
+                                    <input className={getInputCls("indPostalCode")} value={indPostalCode} onChange={(e) => { setIndPostalCode(e.target.value); clearError("indPostalCode"); }} onBlur={() => setFieldError("indPostalCode", indPostalCode.trim() ? null : "Postal code is required.")} />
                                     {renderError("indPostalCode")}
                                 </div>
                                 <div>
-                                    <input className={getInputCls("indCountry")} placeholder="Country (ISO2) *" value={indCountry} onChange={(e) => { setIndCountry(e.target.value); clearError("indCountry"); }} onBlur={() => setFieldError("indCountry", indCountry.trim() ? null : "Country is required.")} />
+                                    <label className={labelCls}>Country (2-letter ISO) *</label>
+                                    <input className={getInputCls("indCountry")} value={indCountry} onChange={(e) => { setIndCountry(e.target.value); clearError("indCountry"); }} onBlur={() => setFieldError("indCountry", indCountry.trim().length >= 2 ? null : "Enter a 2-letter ISO code.")} />
                                     {renderError("indCountry")}
                                 </div>
                             </div>
@@ -1039,16 +1155,16 @@ export function FvBankApplicationFormModal({
                                 <div className="flex items-center justify-between text-xs">
                                     <span className="font-semibold text-gray-700">Does your organization have any parent, subsidiary, or affiliate?</span>
                                     <div className="flex gap-3">
-                                        <label className="flex items-center gap-1"><input type="radio" checked={hasRelatedEntity} onChange={() => { setHasRelatedEntity(true); if (relatedEntities.length === 0) setRelatedEntities([{ relationship: "Subsidiary", name: "", countryOfIncorporation: "US", website: "", natureOfBusiness: "", yearOfIncorporation: "2020" }]); }} /> Yes</label>
+                                        <label className="flex items-center gap-1"><input type="radio" checked={hasRelatedEntity} onChange={() => { setHasRelatedEntity(true); if (relatedEntities.length === 0) setRelatedEntities([{ relationship: "subsidiary", name: "", countryOfIncorporation: "US", website: "", natureOfBusiness: "", yearOfIncorporation: "2020" }]); }} /> Yes</label>
                                         <label className="flex items-center gap-1"><input type="radio" checked={!hasRelatedEntity} onChange={() => setHasRelatedEntity(false)} /> No</label>
                                     </div>
                                 </div>
                                 {hasRelatedEntity && relatedEntities.map((ent, idx) => (
                                     <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl">
                                         <select className={getInputCls()} value={ent.relationship} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, relationship: e.target.value as any } : item))}>
-                                            <option value="Subsidiary">Subsidiary</option>
-                                            <option value="Affiliate">Affiliate</option>
-                                            <option value="Shareholder">Corporate Shareholder</option>
+                                            <option value="subsidiary">Subsidiary</option>
+                                            <option value="affiliate">Affiliate</option>
+                                            <option value="shareholder">Corporate Shareholder</option>
                                         </select>
                                         <input className={getInputCls()} placeholder="Entity Name" value={ent.name} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, name: e.target.value } : item))} />
                                         <input className={getInputCls()} placeholder="Country (ISO2)" value={ent.countryOfIncorporation} onChange={(e) => setRelatedEntities((prev) => prev.map((item, i) => i === idx ? { ...item, countryOfIncorporation: e.target.value } : item))} />
@@ -1070,7 +1186,7 @@ export function FvBankApplicationFormModal({
                                     rows={3}
                                     value={primaryBusinessActivities}
                                     onChange={(e) => { setPrimaryBusinessActivities(e.target.value); clearError("primaryBusinessActivities"); }}
-                                    onBlur={() => setFieldError("primaryBusinessActivities", primaryBusinessActivities.trim() ? null : "Describe your primary business activities.")}
+                                    onBlur={() => setFieldError("primaryBusinessActivities", primaryBusinessActivities.trim().length >= 10 ? null : "Describe your primary business activities (at least 10 characters).")}
                                 />
                                 {renderError("primaryBusinessActivities")}
                             </div>
@@ -1081,7 +1197,7 @@ export function FvBankApplicationFormModal({
                                     rows={2}
                                     value={customerDescription}
                                     onChange={(e) => { setCustomerDescription(e.target.value); clearError("customerDescription"); }}
-                                    onBlur={() => setFieldError("customerDescription", customerDescription.trim() ? null : "Describe who your customers are.")}
+                                    onBlur={() => setFieldError("customerDescription", customerDescription.trim().length >= 5 ? null : "Describe who your customers are (at least 5 characters).")}
                                 />
                                 {renderError("customerDescription")}
                             </div>
@@ -1140,35 +1256,51 @@ export function FvBankApplicationFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className={labelCls}>Expected Deposit Volume Tier *</label>
-                                    <select className={getInputCls()} value={expectedDepositVolumeTier} onChange={(e) => setExpectedDepositVolumeTier(e.target.value)}>
+                                    <select className={getInputCls()} value={expectedDepositVolumeTier} onChange={(e) => { setExpectedDepositVolumeTier(e.target.value); clearError("expectedDepositVolumeTierOther"); }}>
                                         <option value="low">Low (&lt; $100k/mo)</option>
                                         <option value="medium">Medium ($100k - $1M/mo)</option>
-                                        <option value="high">High (&gt; $1M/mo)</option>
+                                        <option value="other">Other (Specify)</option>
                                     </select>
                                 </div>
+                                {expectedDepositVolumeTier === "other" && (
+                                    <div>
+                                        <label className={labelCls}>Expected Deposit Volume (Specify) *</label>
+                                        <input className={getInputCls("expectedDepositVolumeTierOther")} value={expectedDepositVolumeTierOther} onChange={(e) => { setExpectedDepositVolumeTierOther(e.target.value); clearError("expectedDepositVolumeTierOther"); }} placeholder="e.g. $1M - $5M/mo" />
+                                        {renderError("expectedDepositVolumeTierOther")}
+                                    </div>
+                                )}
                                 <div>
                                     <label className={labelCls}>Expected Payment Volume Tier *</label>
-                                    <select className={getInputCls()} value={expectedPaymentVolumeTier} onChange={(e) => setExpectedPaymentVolumeTier(e.target.value)}>
+                                    <select className={getInputCls()} value={expectedPaymentVolumeTier} onChange={(e) => { setExpectedPaymentVolumeTier(e.target.value); clearError("expectedPaymentVolumeTierOther"); }}>
                                         <option value="low">Low (&lt; $100k/mo)</option>
                                         <option value="medium">Medium ($100k - $1M/mo)</option>
-                                        <option value="high">High (&gt; $1M/mo)</option>
+                                        <option value="other">Other (Specify)</option>
                                     </select>
                                 </div>
+                                {expectedPaymentVolumeTier === "other" && (
+                                    <div>
+                                        <label className={labelCls}>Expected Payment Volume (Specify) *</label>
+                                        <input className={getInputCls("expectedPaymentVolumeTierOther")} value={expectedPaymentVolumeTierOther} onChange={(e) => { setExpectedPaymentVolumeTierOther(e.target.value); clearError("expectedPaymentVolumeTierOther"); }} placeholder="e.g. $1M - $5M/mo" />
+                                        {renderError("expectedPaymentVolumeTierOther")}
+                                    </div>
+                                )}
                                 <div>
                                     <label className={labelCls}>Business Purpose of Account *</label>
                                     <select className={getInputCls()} value={purposeOfAccount} onChange={(e) => setPurposeOfAccount(e.target.value)}>
                                         <option value="operational">Operational / Treasury</option>
-                                        <option value="payments">Supplier &amp; Cross-Border Payments</option>
+                                        <option value="payment_processing">Payment Processing</option>
+                                        <option value="payroll">Payroll</option>
                                         <option value="investments">Investments</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label className={labelCls}>Annual Revenue *</label>
                                     <select className={getInputCls()} value={annualRevenue} onChange={(e) => setAnnualRevenue(e.target.value)}>
-                                        <option value="tier1">Under $500k</option>
-                                        <option value="tier2">$500k - $1M</option>
-                                        <option value="tier3">$1M - $10M</option>
-                                        <option value="tier4">Over $10M</option>
+                                        <option value="nil">Newly Formed ($0)</option>
+                                        <option value="tier1">Under $1M</option>
+                                        <option value="tier2">$1M - $10M</option>
+                                        <option value="tier3">$10M - $50M</option>
+                                        <option value="tier4">Over $50M</option>
                                     </select>
                                 </div>
                             </div>
@@ -1189,7 +1321,7 @@ export function FvBankApplicationFormModal({
                                         className={getInputCls("signature")}
                                         value={signature}
                                         onChange={(e) => { setSignature(e.target.value); clearError("signature"); }}
-                                        onBlur={() => setFieldError("signature", signature.trim() ? null : "Enter your full name as an electronic signature.")}
+                                        onBlur={() => setFieldError("signature", signature.trim().length >= 2 ? null : "Enter your full name as an electronic signature.")}
                                     />
                                     {renderError("signature")}
                                 </div>
