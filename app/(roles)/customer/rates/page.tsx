@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { RefreshCw, TrendingUp, ArrowRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { RefreshCw, TrendingUp, ArrowLeftRight, Calculator } from "lucide-react";
 import { customerApi, FxRate } from "@/lib/api/customer";
 
 export default function CustomerRatesPage() {
@@ -10,6 +10,11 @@ export default function CustomerRatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Calculator state
+  const [selectedPair, setSelectedPair] = useState<string>("NGN/USD");
+  const [direction, setDirection] = useState<"NGN_TO_FX" | "FX_TO_NGN">("NGN_TO_FX");
+  const [amountInput, setAmountInput] = useState<string>("1000000");
 
   useEffect(() => {
     fetchRates();
@@ -20,7 +25,11 @@ export default function CustomerRatesPage() {
     setLoading((prev) => (rates.length === 0 ? true : prev));
     try {
       const { rates: r } = await customerApi.getFxRates();
-      setRates(r || []);
+      const list = r || [];
+      setRates(list);
+      if (list.length > 0 && !list.some((item) => item.pair === selectedPair)) {
+        setSelectedPair(list[0].pair);
+      }
       setLastUpdated(new Date());
       setError(null);
     } catch {
@@ -30,6 +39,30 @@ export default function CustomerRatesPage() {
       setRefreshing(false);
     }
   };
+
+  const activeRate = useMemo(
+    () => rates.find((r) => r.pair === selectedPair) || rates[0] || null,
+    [rates, selectedPair]
+  );
+
+  const [baseCode, quoteCode] = (activeRate?.pair || selectedPair || "NGN/USD").split("/");
+  const numericAmount = useMemo(() => {
+    const cleaned = Number(amountInput.replace(/,/g, ""));
+    return Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0;
+  }, [amountInput]);
+
+  const appliedRate = activeRate
+    ? direction === "NGN_TO_FX"
+      ? activeRate.buy
+      : activeRate.sell
+    : 0;
+
+  const convertedOutcome = useMemo(() => {
+    if (!appliedRate || !numericAmount) return 0;
+    return direction === "NGN_TO_FX"
+      ? numericAmount / appliedRate
+      : numericAmount * appliedRate;
+  }, [appliedRate, numericAmount, direction]);
 
 
   return (
@@ -96,6 +129,130 @@ export default function CustomerRatesPage() {
         </div>
       </div>
 
+      {/* ── Live FX Calculator ── */}
+      {!loading && rates.length > 0 && activeRate && (
+        <div
+          className="bg-white rounded-2xl border p-5 md:p-6 shadow-sm space-y-5"
+          style={{ borderColor: "var(--border-custom)" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: "#012333", color: "#C9A227" }}
+              >
+                <Calculator className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base" style={{ color: "var(--text-primary)" }}>
+                  FX Rate Calculator
+                </h3>
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Calculate your exact conversion outcome using live market rates
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setDirection((prev) => (prev === "NGN_TO_FX" ? "FX_TO_NGN" : "NGN_TO_FX"))
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-gray-50 transition-colors"
+              style={{ borderColor: "var(--border-custom)", color: "var(--text-primary)" }}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#C9A227]" />
+              {direction === "NGN_TO_FX" ? `${baseCode} → ${quoteCode}` : `${quoteCode} → ${baseCode}`}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            {/* Input Amount */}
+            <div className="md:col-span-5 rounded-xl border p-4 bg-slate-50/70" style={{ borderColor: "var(--border-custom)" }}>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                {direction === "NGN_TO_FX" ? `You Send (${baseCode})` : `Amount in ${quoteCode}`}
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-lg font-bold text-slate-500">
+                  {direction === "NGN_TO_FX" ? "₦" : quoteCode}
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  placeholder="Enter amount"
+                  className="w-full bg-transparent text-2xl font-bold outline-none text-slate-900"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {(direction === "NGN_TO_FX"
+                  ? ["100000", "500000", "1000000", "5000000"]
+                  : ["500", "1000", "5000", "10000"]
+                ).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAmountInput(preset)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
+                      amountInput === preset
+                        ? "bg-[#012333] text-white border-[#012333]"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {direction === "NGN_TO_FX" ? "₦" : ""}
+                    {Number(preset).toLocaleString()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Currency Selector */}
+            <div className="md:col-span-3 rounded-xl border p-4 bg-slate-50/70 flex flex-col justify-between" style={{ borderColor: "var(--border-custom)" }}>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Currency Pair
+              </label>
+              <select
+                value={activeRate.pair}
+                onChange={(e) => setSelectedPair(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-lg border bg-white text-sm font-bold text-slate-900 outline-none focus:border-[#C9A227]"
+                style={{ borderColor: "var(--border-custom)" }}
+              >
+                {rates.map((r) => (
+                  <option key={r.pair} value={r.pair}>
+                    {r.pair}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 mt-2">
+                1 {quoteCode} = <span className="font-bold text-slate-800">₦{appliedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </p>
+            </div>
+
+            {/* Real Outcome */}
+            <div
+              className="md:col-span-4 rounded-xl p-4 text-white flex flex-col justify-between"
+              style={{ background: "linear-gradient(135deg, #012333 0%, #023a50 100%)" }}
+            >
+              <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#C9A227" }}>
+                {direction === "NGN_TO_FX" ? `You / Supplier Receive (${quoteCode})` : `Equivalent in ${baseCode}`}
+              </span>
+              <div className="my-1">
+                <p className="text-2xl md:text-3xl font-bold tracking-tight break-all">
+                  {direction === "NGN_TO_FX"
+                    ? `${convertedOutcome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${quoteCode}`
+                    : `₦${convertedOutcome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                </p>
+              </div>
+              <p className="text-[11px]" style={{ color: "#9AA0A6" }}>
+                Calculated at live rate ₦{appliedRate.toLocaleString(undefined, { maximumFractionDigits: 2 })} / {quoteCode}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Rate Cards ── */}
       <div className="space-y-3">
         {loading ? (
@@ -128,7 +285,10 @@ export default function CustomerRatesPage() {
             return (
               <div
                 key={rate.pair}
-                className="bg-white rounded-xl border p-4 hover:shadow-sm transition-shadow"
+                onClick={() => setSelectedPair(rate.pair)}
+                className={`bg-white rounded-xl border p-4 hover:shadow-sm transition-all cursor-pointer ${
+                  activeRate?.pair === rate.pair ? "ring-2 ring-[#C9A227]/60" : ""
+                }`}
                 style={{ borderColor: "var(--border-custom)" }}
               >
                 {/* Top row */}

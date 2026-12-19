@@ -130,33 +130,6 @@ export default function CustomerProfilePage() {
   const kycVerified = profile?.verified;
   const initials = (user?.firstName?.[0] || "U").toUpperCase();
 
-  const menuItems = [
-    {
-      icon: Lock,
-      label: "Security Settings",
-      desc: "Password & two-factor auth",
-      href: "/customer/security",
-    },
-    {
-      icon: Bell,
-      label: "Notification Preferences",
-      desc: "Email & SMS alerts",
-      href: "/customer/notifications",
-    },
-    {
-      icon: HelpCircle,
-      label: "Support & FAQ",
-      desc: "Get help from our team",
-      href: "mailto:support@papaego.com",
-    },
-    {
-      icon: FileText,
-      label: "Privacy Policy",
-      desc: "How we handle your data",
-      href: "/privacy",
-    },
-  ];
-
   return (
     <div className="p-4 md:p-6 lg:pl-7 lg:pr-6 space-y-6">
       {/* ── Header ── */}
@@ -344,42 +317,6 @@ export default function CustomerProfilePage() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* ── Menu Items ── */}
-        <div
-          className="bg-white rounded-2xl border overflow-hidden"
-          style={{ borderColor: "var(--border-custom)" }}
-        >
-          {menuItems.map(({ icon: Icon, label, desc, href }, idx) => (
-            <a
-              key={label}
-              href={href}
-              className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors"
-              style={{
-                borderBottom:
-                  idx < menuItems.length - 1
-                    ? `1px solid var(--border-light)`
-                    : "none",
-              }}
-            >
-              <div
-                className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: "var(--bg-muted)" }}
-              >
-                <Icon className="w-4 h-4" style={{ color: "var(--text-secondary)" }} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-                  {label}
-                </p>
-                <p className="caption" style={{ color: "var(--text-tertiary)" }}>
-                  {desc}
-                </p>
-              </div>
-              <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: "var(--text-tertiary)" }} />
-            </a>
-          ))}
         </div>
 
         {/* ── Submit General Feedback ── */}
