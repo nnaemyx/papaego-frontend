@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, ArrowLeftRight, Calculator } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw, ArrowLeftRight, Calculator, Search, ChevronDown, Check } from "lucide-react";
 import { customerApi, FxRate } from "@/lib/api/customer";
 
 export default function CustomerRatesPage() {
@@ -15,10 +15,29 @@ export default function CustomerRatesPage() {
   const [selectedPair, setSelectedPair] = useState<string>("NGN/USD");
   const [direction, setDirection] = useState<"NGN_TO_FX" | "FX_TO_NGN">("NGN_TO_FX");
   const [amountInput, setAmountInput] = useState<string>("1000000");
+  const [pairDropdownOpen, setPairDropdownOpen] = useState(false);
+  const [pairSearch, setPairSearch] = useState("");
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     fetchRates();
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setPairDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredRates = useMemo(() => {
+    const q = pairSearch.trim().toLowerCase();
+    if (!q) return rates;
+    return rates.filter((r) => r.pair.toLowerCase().includes(q));
+  }, [rates, pairSearch]);
 
   const fetchRates = async () => {
     setRefreshing(true);
@@ -227,23 +246,69 @@ export default function CustomerRatesPage() {
               </div>
             </div>
 
-            {/* Currency Selector */}
-            <div className="md:col-span-3 rounded-xl border p-4 bg-slate-50/70 flex flex-col justify-between" style={{ borderColor: "var(--border-custom)" }}>
+            {/* Searchable Currency Selector */}
+            <div ref={dropdownRef} className="md:col-span-3 rounded-xl border p-4 bg-slate-50/70 flex flex-col justify-between relative" style={{ borderColor: "var(--border-custom)" }}>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 Currency Pair
               </label>
-              <select
-                value={activeRate.pair}
-                onChange={(e) => setSelectedPair(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg border bg-white text-sm font-bold text-slate-900 outline-none focus:border-[#C9A227]"
+              <button
+                type="button"
+                onClick={() => {
+                  setPairDropdownOpen((o) => !o);
+                  setPairSearch("");
+                }}
+                className="w-full px-3 py-2.5 rounded-lg border bg-white text-sm font-bold text-slate-900 flex items-center justify-between hover:border-[#C9A227] transition-colors"
                 style={{ borderColor: "var(--border-custom)" }}
               >
-                {rates.map((r) => (
-                  <option key={r.pair} value={r.pair}>
-                    {r.pair}
-                  </option>
-                ))}
-              </select>
+                <span>{activeRate.pair}</span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${pairDropdownOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {pairDropdownOpen && (
+                <div
+                  className="absolute left-0 right-0 top-[calc(100%-8px)] mt-1 z-30 bg-white rounded-xl border shadow-lg overflow-hidden"
+                  style={{ borderColor: "var(--border-custom)" }}
+                >
+                  <div className="p-2 border-b border-slate-100 flex items-center gap-2">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={pairSearch}
+                      onChange={(e) => setPairSearch(e.target.value)}
+                      placeholder="Search currency (e.g. USD, USDT, GBP)..."
+                      className="w-full text-xs outline-none text-slate-800 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div className="max-h-52 overflow-y-auto py-1">
+                    {filteredRates.length === 0 ? (
+                      <p className="px-3 py-2.5 text-xs text-slate-400 text-center">No matching currency pair</p>
+                    ) : (
+                      filteredRates.map((r) => {
+                        const isSelected = r.pair === activeRate.pair;
+                        return (
+                          <button
+                            key={r.pair}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPair(r.pair);
+                              setPairDropdownOpen(false);
+                              setPairSearch("");
+                            }}
+                            className={`w-full px-3 py-2 text-left text-xs font-semibold flex items-center justify-between hover:bg-amber-50/70 transition-colors ${
+                              isSelected ? "bg-amber-50 text-[#012333]" : "text-slate-700"
+                            }`}
+                          >
+                            <span>{r.pair}</span>
+                            {isSelected && <Check className="w-3.5 h-3.5 text-[#C9A227]" />}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
               <p className="text-[11px] text-slate-500 mt-2">
                 1 {quoteCode} = <span className="font-bold text-slate-800">₦{appliedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </p>
