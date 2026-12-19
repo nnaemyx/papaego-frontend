@@ -861,7 +861,7 @@ function TradeCalculatorWidget() {
                     <h2 className="text-lg font-bold text-gray-900">Live FX Trade & Margin Breakdown Calculator</h2>
                 </div>
                 <p className="text-sm text-gray-500 leading-relaxed">
-                    Test the complete rate derivation pipeline: OneLiquidity Market Rate + Configured PapaEgo Spread → Customer Rate → Supplier Amount & Gross FX Margin.
+                    Test the complete rate derivation pipeline: Monierate Market Rate + Configured PapaEgo Spread → Customer Rate → Supplier Amount & Gross FX Margin.
                     Verify that what the customer pays and what the supplier receives produces the exact internal reconciliation ledger.
                 </p>
 
@@ -875,6 +875,8 @@ function TradeCalculatorWidget() {
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="USD">NGN → USD (US Dollar)</SelectItem>
+                                <SelectItem value="USDT">NGN → USDT (Tether USDT)</SelectItem>
+                                <SelectItem value="USDC">NGN → USDC (USD Coin)</SelectItem>
                                 <SelectItem value="CNY">NGN → CNY (Chinese Yuan)</SelectItem>
                                 <SelectItem value="GBP">NGN → GBP (British Pound)</SelectItem>
                                 <SelectItem value="EUR">NGN → EUR (Euro)</SelectItem>
@@ -981,7 +983,7 @@ function TradeCalculatorWidget() {
 
                             <div className="space-y-3">
                                 <div className="p-3 rounded-xl bg-gray-50 flex justify-between items-center">
-                                    <span className="text-xs text-gray-500">OneLiquidity Market Rate</span>
+                                    <span className="text-xs text-gray-500">Monierate Market Rate</span>
                                     <span className="font-mono font-bold text-sm text-gray-800">
                                         ₦{Number(result.providerRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} / {result.quoteCurrency}
                                     </span>
@@ -1022,7 +1024,7 @@ export default function ExchangeRatesPage() {
     const queryClient = useQueryClient();
     const [editingPair, setEditingPair] = useState<{ base: string; quote: string } | null>(null);
     const [ingestOpen, setIngestOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState<"rates" | "health" | "calculator" | "logs">("rates");
+    const [activeTab, setActiveTab] = useState<"rates" | "calculator" | "logs">("rates");
 
 
     const { data: providerData, isLoading, refetch } = useQuery({
@@ -1150,13 +1152,12 @@ export default function ExchangeRatesPage() {
                 <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-1">
                     {[
                         { key: "rates", label: "Rate Configuration", icon: Settings },
-                        { key: "health", label: "OneLiquidity vs OKX Health", icon: Activity },
                         { key: "calculator", label: "Test FX Calculation", icon: Calculator },
                         { key: "logs", label: "Audit Logs", icon: History },
                     ].map(({ key, label, icon: Icon }) => (
                         <button
                             key={key}
-                            onClick={() => setActiveTab(key as "rates" | "health" | "calculator" | "logs")}
+                            onClick={() => setActiveTab(key as "rates" | "calculator" | "logs")}
                             className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all whitespace-nowrap ${activeTab === key
                                 ? "text-white shadow-md"
                                 : "text-gray-500 hover:text-gray-800"
@@ -1237,8 +1238,6 @@ export default function ExchangeRatesPage() {
                         )}
                     </div>
                 )}
-
-                {activeTab === "health" && <RateHealthPanel />}
 
                 {activeTab === "calculator" && <TradeCalculatorWidget />}
 
