@@ -191,17 +191,27 @@ export default function CustomerRatesPage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                setDirection((prev) => (prev === "NGN_TO_FX" ? "FX_TO_NGN" : "NGN_TO_FX"))
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-gray-50 transition-colors"
-              style={{ borderColor: "var(--border-custom)", color: "var(--text-primary)" }}
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-[#C9A227]" />
-              {direction === "NGN_TO_FX" ? `${baseCode} → ${quoteCode}` : `${quoteCode} → ${baseCode}`}
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#012333] text-white border border-[#C9A227]/50 shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-xs font-semibold text-white/80">1 {quoteCode} =</span>
+                <span className="text-sm md:text-base font-black text-[#C9A227] tracking-tight">
+                  ₦{appliedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setDirection((prev) => (prev === "NGN_TO_FX" ? "FX_TO_NGN" : "NGN_TO_FX"))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-gray-50 transition-colors"
+                style={{ borderColor: "var(--border-custom)", color: "var(--text-primary)" }}
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[#C9A227]" />
+                {direction === "NGN_TO_FX" ? `${baseCode} → ${quoteCode}` : `${quoteCode} → ${baseCode}`}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
@@ -309,9 +319,12 @@ export default function CustomerRatesPage() {
                 </div>
               )}
 
-              <p className="text-[11px] text-slate-500 mt-2">
-                1 {quoteCode} = <span className="font-bold text-slate-800">₦{appliedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </p>
+              <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-[#FFF8E1] border border-[#C9A227]/30 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">1 {quoteCode}</span>
+                <span className="text-sm font-black text-[#012333]">
+                  ₦{appliedRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
             </div>
 
             {/* Real Outcome */}

@@ -43,6 +43,7 @@ export default function MergedBusinessCustomerDashboard() {
     const [fvBankDocs, setFvBankDocs] = useState<Array<{ State: string; IndividualId?: string; Title: string; DocumentType: string; Remark?: string }>>([]);
     const [fvBankKyc, setFvBankKyc] = useState<Array<{ State: string; IndividualId: string; Title: string; Link?: string }>>([]);
     const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
+    const [usdRate, setUsdRate] = useState<number | null>(null);
 
     const fetchDashboardData = useCallback(async () => {
         setIsLoading(true);
@@ -63,11 +64,15 @@ export default function MergedBusinessCustomerDashboard() {
                 }
             }
 
-            const [tradesRes, requestsRes, statsRes] = await Promise.all([
+            const [tradesRes, requestsRes, statsRes, fxRes] = await Promise.all([
                 customerApi.getTrades({ limit: 10 }).catch(() => ({ trades: [] })),
                 customerApi.getTradeRequests({ limit: 5 }).catch(() => ({ requests: [] })),
                 customerApi.getDashboardStats().catch(() => null),
+                customerApi.getFxRates().catch(() => ({ rates: [] })),
             ]);
+
+            const usdPair = (fxRes.rates || []).find((r) => r.pair === "NGN/USD") || (fxRes.rates || [])[0];
+            if (usdPair?.buy) setUsdRate(usdPair.buy);
 
             const allTrades = tradesRes.trades || [];
             setTrades(allTrades);
@@ -329,6 +334,18 @@ export default function MergedBusinessCustomerDashboard() {
                                 <Clock className="w-3.5 h-3.5" />
                                 {stageMeta.label}
                             </span>
+                        )}
+                        {usdRate && (
+                            <Link
+                                href="/customer/rates"
+                                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#012333] text-white border border-[#C9A227]/50 shadow-sm hover:bg-[#02354d] transition-colors"
+                            >
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                <span className="text-white/80 font-semibold">1 USD =</span>
+                                <span className="text-[#C9A227] text-sm font-black tracking-tight">
+                                    ₦{usdRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                            </Link>
                         )}
                     </div>
                     <p className="text-xs md:text-sm mt-1 text-slate-500">
