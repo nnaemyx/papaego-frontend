@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, TrendingUp, ArrowLeftRight, Calculator } from "lucide-react";
+import { RefreshCw, ArrowLeftRight, Calculator } from "lucide-react";
 import { customerApi, FxRate } from "@/lib/api/customer";
 
 export default function CustomerRatesPage() {
@@ -130,7 +130,26 @@ export default function CustomerRatesPage() {
       </div>
 
       {/* ── Live FX Calculator ── */}
-      {!loading && rates.length > 0 && activeRate && (
+      {loading ? (
+        <div
+          className="h-56 rounded-2xl animate-pulse"
+          style={{ backgroundColor: "#E1E3E6" }}
+        />
+      ) : rates.length === 0 ? (
+        <div className="bg-white rounded-xl border p-8 text-center" style={{ borderColor: "var(--border-custom)" }}>
+          <p className="font-semibold text-base mb-1" style={{ color: "var(--text-primary)" }}>
+            {error || "Exchange rates are currently updating"}
+          </p>
+          <p className="text-sm text-gray-500 mb-4">Please try refreshing in a few moments.</p>
+          <button
+            onClick={fetchRates}
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white shadow-sm"
+            style={{ backgroundColor: "#012333" }}
+          >
+            Retry
+          </button>
+        </div>
+      ) : activeRate && (
         <div
           className="bg-white rounded-2xl border p-5 md:p-6 shadow-sm space-y-5"
           style={{ borderColor: "var(--border-custom)" }}
@@ -252,93 +271,6 @@ export default function CustomerRatesPage() {
           </div>
         </div>
       )}
-
-      {/* ── Rate Cards ── */}
-      <div className="space-y-3">
-        {loading ? (
-          Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-28 rounded-xl animate-pulse"
-              style={{ backgroundColor: "#E1E3E6" }}
-            />
-          ))
-        ) : rates.length === 0 ? (
-          <div className="bg-white rounded-xl border p-8 text-center" style={{ borderColor: "var(--border-custom)" }}>
-            <p className="font-semibold text-base mb-1" style={{ color: "var(--text-primary)" }}>
-              {error || "Exchange rates are currently updating"}
-            </p>
-            <p className="text-sm text-gray-500 mb-4">Please try refreshing in a few moments.</p>
-            <button
-              onClick={fetchRates}
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-white shadow-sm"
-              style={{ backgroundColor: "#012333" }}
-            >
-              Retry
-            </button>
-          </div>
-        ) : (
-          rates.map((rate) => {
-            const [from] = rate.pair.split("/");
-            const spread = rate.sell - rate.buy;
-
-            return (
-              <div
-                key={rate.pair}
-                onClick={() => setSelectedPair(rate.pair)}
-                className={`bg-white rounded-xl border p-4 hover:shadow-sm transition-all cursor-pointer ${
-                  activeRate?.pair === rate.pair ? "ring-2 ring-[#C9A227]/60" : ""
-                }`}
-                style={{ borderColor: "var(--border-custom)" }}
-              >
-                {/* Top row */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0"
-                      style={{ backgroundColor: "#012333", color: "#C9A227" }}
-                    >
-                      {from}
-                    </div>
-                    <div>
-                      <p className="font-bold" style={{ color: "var(--text-primary)" }}>
-                        {rate.pair}
-                      </p>
-                      <p className="caption" style={{ color: "var(--text-tertiary)" }}>
-                        Spread: ₦{spread.toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full" style={{ backgroundColor: "#E2FDED" }}>
-                    <TrendingUp className="w-3.5 h-3.5" style={{ color: "#27AE60" }} />
-                    <span className="caption font-semibold" style={{ color: "#27AE60" }}>Live</span>
-                  </div>
-                </div>
-
-                {/* Rate tiles */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg p-3.5" style={{ backgroundColor: "#E2FDED" }}>
-                    <p className="caption mb-1 font-medium" style={{ color: "#27AE60" }}>
-                      Buy Rate
-                    </p>
-                    <p className="text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-                      ₦{rate.buy.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="rounded-lg p-3.5" style={{ backgroundColor: "#FFF8E1" }}>
-                    <p className="caption mb-1 font-medium" style={{ color: "#F59E0B" }}>
-                      Sell Rate
-                    </p>
-                    <p className="text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-                      ₦{rate.sell.toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
 
       {/* ── Disclaimer ── */}
       <p
