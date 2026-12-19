@@ -22,6 +22,7 @@ export function formatCurrency(
     KES: "KSh",
     ZAR: "R",
     CNY: "¥",
+    RMB: "¥",
     JPY: "¥",
   };
 

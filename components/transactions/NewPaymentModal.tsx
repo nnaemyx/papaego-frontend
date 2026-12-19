@@ -22,7 +22,7 @@ interface NewPaymentModalProps {
   onSuccess: () => void;
 }
 
-const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "CNY", "NGN"];
+const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "RMB", "NGN"];
 
 const PAYMENT_ROUTES = [
   { id: "FV_BANK_GMA", label: "FV Bank GMA Corporate Rail (USD Transit)", desc: "Internal treasury settlement rail (Sandbox-ready)" },

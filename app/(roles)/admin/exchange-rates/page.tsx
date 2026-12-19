@@ -60,17 +60,17 @@ const SUPPORTED_PAIRS = [
     { base: "GBP", quote: "NGN" },
     { base: "EUR", quote: "NGN" },
     { base: "AED", quote: "NGN" },
-    { base: "CNY", quote: "NGN" },
+    { base: "RMB", quote: "NGN" },
     { base: "USDT", quote: "NGN" },
     { base: "USDC", quote: "NGN" },
 ];
 
 const CURRENCY_ICONS: Record<string, string> = {
-    NGN: "₦", USD: "$", EUR: "€", GBP: "£", AED: "د.إ", CNY: "¥", USDT: "₮", USDC: "◎",
+    NGN: "₦", USD: "$", EUR: "€", GBP: "£", AED: "د.إ", RMB: "¥", USDT: "₮", USDC: "◎",
 };
 
 const CURRENCY_FLAGS: Record<string, string> = {
-    USD: "🇺🇸", GBP: "🇬🇧", EUR: "🇪🇺", AED: "🇦🇪", CNY: "🇨🇳",
+    USD: "🇺🇸", GBP: "🇬🇧", EUR: "🇪🇺", AED: "🇦🇪", RMB: "🇨🇳",
     USDT: "💵", USDC: "💵", NGN: "🇳🇬",
 };
 
@@ -469,7 +469,7 @@ function IngestRateModal({
                             <Select value={form.baseCurrency} onValueChange={(v) => setForm((p) => ({ ...p, baseCurrency: v }))}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                    {["USD", "GBP", "EUR", "AED", "CNY", "USDT", "USDC"].map((c) => (
+                                    {["USD", "GBP", "EUR", "AED", "RMB", "USDT", "USDC"].map((c) => (
                                         <SelectItem key={c} value={c}>{c}</SelectItem>
                                     ))}
                                 </SelectContent>
@@ -877,7 +877,7 @@ function TradeCalculatorWidget() {
                                 <SelectItem value="USD">NGN → USD (US Dollar)</SelectItem>
                                 <SelectItem value="USDT">NGN → USDT (Tether USDT)</SelectItem>
                                 <SelectItem value="USDC">NGN → USDC (USD Coin)</SelectItem>
-                                <SelectItem value="CNY">NGN → CNY (Chinese Yuan)</SelectItem>
+                                <SelectItem value="RMB">NGN → RMB (Chinese Yuan)</SelectItem>
                                 <SelectItem value="GBP">NGN → GBP (British Pound)</SelectItem>
                                 <SelectItem value="EUR">NGN → EUR (Euro)</SelectItem>
                                 <SelectItem value="AED">NGN → AED (UAE Dirham)</SelectItem>
